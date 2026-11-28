@@ -28,7 +28,7 @@
 // ({ name, type, at }). A value is written as the wrapper, its content the
 // value's bytes by its type (mrepo-base-request, lib/attachment.js), by the
 // types the mrepo holds (ctx.types), while the request can still fail
-// whole: a value that does not fit, a type not held, fails it. An answer
+// whole: a value that cannot be written, a type not held, fails it. An answer
 // handed to an action (exec.run, exec.resumed) has its attachments as
 // values; one passed on untouched (a command sent on) is not converted.
 // One that says nothing fails its request. What it throws fails it: its
@@ -447,7 +447,7 @@ export async function execute (ctx, { actions = {} } = {}) {
       if (forwarded || waited) result = { ok: true }
       else {
         // what it attached written as wrappers here, where a value that
-        // does not fit still fails the request whole
+        // cannot be written still fails the request whole
         const a = said(answer, protocol, action)
         result = { ok: true, message: a.message, attachments: wrapped(ctx.types ?? null, a.attachments) }
       }

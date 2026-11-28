@@ -6,8 +6,6 @@
 //   avro(type)   AVRO's binary of a value by the type given (mycelium-avro's):
 //                plain, the value's bytes and nothing else: for within an
 //                install, where a type's URI names one schema
-import { valid } from 'mycelium-avro'
-
 export const json = {
   extension: 'json',
   encode: value => Buffer.from(JSON.stringify(value) + '\n'),
@@ -18,15 +16,15 @@ export const json = {
 // class): records and maps plain objects, arrays arrays, bytes kept.
 const plain = v => (Array.isArray(v) ? v.map(plain) : v instanceof Uint8Array ? v : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)])) : v)
 
-// avro(type) -> a handler for values of that type. encode: the value checked
-// first, strictly, so one that does not fit is said with its place, not as
-// the library fails; decode: the bytes read whole as that type.
+// avro(type) -> a handler for values of that type. encode: the value's
+// bytes, as the library writes them, nothing checked first (we fail on an
+// inability to function, never on a check inside: a value that cannot be
+// written fails as the library fails; a field its type does not name is
+// not written); decode: the bytes read whole as that type.
 export function avro (type) {
   return {
     extension: 'avro',
     encode (value) {
-      const v = valid(type, value)
-      if (!v.valid) throw new Error(`not a value of its type: ${v.problems.map(p => `${p.at || '.'}, expected ${p.expected}`).join('; ')}`)
       return Buffer.from(type.toBuffer(value))
     },
     decode (bytes) {

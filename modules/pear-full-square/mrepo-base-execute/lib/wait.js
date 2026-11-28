@@ -10,7 +10,7 @@
 //     job       an async function, run outside the execution: -> what it
 //               says happened, as an action says it (a text, or { message,
 //               attachments }, its values written as wrappers); what it
-//               throws, or attaches that does not fit: failed, its message
+//               throws, or attaches what cannot be written: failed, its message
 //     -> what the request waits for: { at, folder, offset, resume: true }
 import { join } from 'bare-path'
 import { record, filled, returned, wrapped, offsetOf, outboxOf } from 'mrepo-base-request'

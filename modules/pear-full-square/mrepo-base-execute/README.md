@@ -31,7 +31,7 @@ branch is squashed into its target, one commit there; a failure resets instead. 
   (`{ name, type, value }`), or where its value is (`{ name, type, at }`).
   A value is written as the wrapper, its content the value's bytes by
   its type, by the types the mrepo holds, while the request can still
-  fail whole: one that does not fit, or of a type not held, fails it
+  fail whole: one that cannot be written, or of a type not held, fails it
   (`not attached: <name> (<type>)`, then why). The request is returned
   `done` with it. An action that says
   nothing fails its request; what it throws fails it too: `Failed,

@@ -34,9 +34,11 @@ text.decode(bytes)                     // 'abc'
   within an install, where a type's URI names one schema
   (`base-docs-vision`, "Type system"). It is given its type and looks
   none up.
-- **Checked before it is written**: a value that does not fit its type
-  is said with its place; bytes that are no value of the type are said
-  as that.
+- **Nothing checked before it is written** (the human, 2026-11-28:
+  "take it out, accept the silent drop"; `base-docs-hdlc`, "Fail on an
+  inability to function"): a value that cannot be written fails as the
+  library fails; a field its type does not name is not written, nothing
+  said. Bytes that are no value of the type are said as that.
 - **Not here yet**: bytes with their schema's fingerprint in front, the
   form for what crosses between installs or is kept over time: when
   something does.

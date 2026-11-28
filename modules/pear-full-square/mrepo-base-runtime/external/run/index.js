@@ -26,7 +26,8 @@ export async function run (exec, { args: [subject, ...args] = [] }) {
     if (bytes === null) return null
     try { return JSON.parse(bytes.toString()) } catch (err) { throw new Error(`not a document: ${p}`, { cause: err }) }
   }
-  const listed = (await read('/packages/manifest.json'))?.packages || {}
+  const manifest = await read('/packages/manifest.json')
+  const listed = manifest?.packages || {}
   if (!listed[pkg]) throw new Error(`not a package of this mrepo: ${pkg}`)
   const bundle = join(exec.runtime.dir, 'packages', `${pkg}.bundle`)
   if (!existsSync(bundle)) throw new Error(`its bundle missing: ${bundle}`)
@@ -35,7 +36,8 @@ export async function run (exec, { args: [subject, ...args] = [] }) {
   const dryRun = args.includes('dry-run')
   // the in-situ tests: which mrepo (MREPO), which package (PACKAGE), and the
   // mrepo's state handed over (SITU: a file, removed after): its info as
-  // extracted, its layers, its packages manifest, each linked bundle's hash
+  // extracted, its layers, its packages manifest (its packages, the sources
+  // it records), each linked bundle's hash
   const situ = mkdtempSync(join(tmpdir(), 'situ-'))
   let r
   try {
@@ -48,6 +50,7 @@ export async function run (exec, { args: [subject, ...args] = [] }) {
       info: { index: await read('/info/index.json'), packages: await read('/info/packages.json'), problems: await read('/info/problems.json') },
       layers: (await exec.runtime.branches()).filter(b => !b.startsWith('execute/')),
       packages: listed,
+      sources: manifest?.sources ?? [],
       linked
     }))
     exec.log('debug', 'situ', `Its state handed over: ${Object.keys(listed).length} packages listed, ${Object.values(linked).filter(Boolean).length} linked.`)

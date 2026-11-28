@@ -183,7 +183,7 @@ test('a job waited for: the request parked, the runtime free; resumed with what 
   }
 })
 
-test('attached: a value written as the wrapper, its content the value\'s bytes; handed to an action as a value; one that does not fit fails the request whole', async (t) => {
+test('attached: a value written as the wrapper, its content the value\'s bytes; handed to an action as a value; one that cannot be written fails the request whole', async (t) => {
   const ctx = await mrepo(t)
   const r = await own(ctx, 'note/attach . both')
   // (avro/string: its length, then its text: 0a 'hello')
@@ -194,7 +194,7 @@ test('attached: a value written as the wrapper, its content the value\'s bytes; 
   t.alike(outboxOf(ctx.dir).read(o).value.returned.attachments, [{ name: 'the text', type: 'avro/string', content: 'CmhlbGxv', at: null }], 'sent back as the wrapper')
   const read = await own(ctx, 'note/reads . note/attach .')
   t.alike([read.returned.message, read.returned.attachments], ['It attached the text: hello', [{ name: 'the text', type: 'avro/string', content: 'CmhlbGxv', at: null }]], 'a command run in the execution: what it attached handed as a value; passed on, the wrapper again')
-  for (const [how, why] of [['misfit', 'caused by: not a value of its type: ., expected string'], ['unheld', 'caused by: type not held: haiccing/base-package-note/text']]) {
+  for (const [how, why] of [['misfit', 'caused by: invalid "string": 5'], ['unheld', 'caused by: type not held: haiccing/base-package-note/text']]) {
     const bad = await own(ctx, `note/attach . ${how}`)
     t.alike([bad.returned.status, bad.returned.message, bad.returned.attachments], ['failed', `Failed, nothing of it kept.\nnot attached: the text (${how === 'misfit' ? 'avro/string' : 'haiccing/base-package-note/text'})\n${why}`, []], `${how}: the request failed whole, the place said`)
   }
