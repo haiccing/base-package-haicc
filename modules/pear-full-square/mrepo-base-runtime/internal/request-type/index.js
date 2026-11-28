@@ -1,0 +1,91 @@
+// request-type: a type the mrepo needs and does not hold, requested of the
+// schema registry through its link, kept in its avro layer (README.md
+// beside it). A wait in the function call: the request needing it never
+// sees it; it shows in the registry's request log, as any request does.
+import { existsSync } from 'bare-fs'
+import { join } from 'bare-path'
+import { uriOf } from 'mycelium-avro'
+import { filled, drop, completed, opened, MREPOS, AUTHOR } from 'mrepo-base-request'
+import { typesOf, refers, fileOf } from '../types/index.js'
+
+// How long the registry is waited for, in seconds: a local mrepo, a get of
+// milliseconds.
+export const TYPE_TIMEOUT = 10
+// The link to the registry, in the avro layer (a package's setup).
+export const LINK = '/avro/registry/link.json'
+
+// One request for types at a time: the pass and a job never write the
+// avro layer at once.
+let held = Promise.resolve()
+const oneAtATime = fn => {
+  const run = held.then(fn, fn)
+  // catch: a request for types that failed: its caller has the failure; the next one goes on
+  held = run.catch(() => {})
+  return run
+}
+
+// requestTypes(ctx, uris, { timeout }) -> the URIs requested. Each not held
+// whole (it, and the types it names), one of AVRO's own never: requested
+// with what it names, written in one commit, ctx.types read again.
+export async function requestTypes (ctx, uris = [], { timeout = TYPE_TIMEOUT } = {}) {
+  if (!uris.length) return []
+  return oneAtATime(async () => {
+    const wanted = uris.filter(u => !holds(ctx, u))
+    if (!wanted.length) return []
+    const registry = await reach(ctx, wanted[0])
+    // what it names first, before anything is written: none held half
+    const schemas = new Map()
+    const want = async (uri, by = null) => {
+      if (schemas.has(uri) || holds(ctx, uri)) return
+      let schema
+      // catch: a named type that cannot be had fails the whole, said
+      try { schema = await asked(ctx, registry, uri, timeout) } catch (err) { throw by ? new Error(`type not held: ${uri}, named in ${by}`, { cause: err }) : err }
+      schemas.set(uri, schema)
+      for (const name of refers(JSON.parse(schema))) {
+        const other = uriOf(name)
+        if (!other) throw new Error(`type not held: ${name}, named in ${uri} (no URI for that name)`)
+        await want(other, uri)
+      }
+    }
+    for (const uri of wanted) await want(uri)
+    const c = await ctx.writer.change('avro')
+    for (const [uri, schema] of schemas) await c.put(fileOf(uri).slice('/avro'.length), Buffer.from(schema))
+    await c.commit(`Types requested of the schema registry: ${[...schemas.keys()].join(', ')}`, { author: AUTHOR })
+    ctx.types = await typesOf(ctx.repo)
+    return [...schemas.keys()]
+  })
+}
+
+// Held whole: resolvable, the types it names included.
+function holds (ctx, uri) {
+  // catch: not held, or what it names not held
+  try { ctx.types.type(uri); return true } catch { return false }
+}
+
+// Where the registry is: by its link, side by side under the work folder's
+// mrepos/; its inbox there, or nothing is dropped (a drop makes the folder,
+// and the registry's deploy would then be refused, in the way).
+async function reach (ctx, uri) {
+  let link
+  // catch: no link here (the registry itself, a package without one): fails at once
+  try { link = JSON.parse((await ctx.repo.read(LINK)).toString()) } catch (err) { throw new Error(`type not held: ${uri} (no link to the schema registry here)`, { cause: err }) }
+  if (!ctx.work) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no work folder)`)
+  const dir = join(ctx.work, MREPOS, link.uri)
+  if (!existsSync(join(dir, 'inbox'))) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no inbox at ${dir})`)
+  return { uri: link.uri, dir }
+}
+
+// One type asked of the registry: a filled request (a URI's characters
+// never a command's words), dropped into its inbox, its completion waited
+// for; the schema its attachment, a text. -> the schema's text
+async function asked (ctx, registry, uri, timeout) {
+  const here = ctx.uri ?? ctx.name
+  const request = filled({ protocol: 'avro-registry', action: 'get', uri: ['main', uri] }, { from: here, to: registry.uri, reply: `/${here}/avro` })
+  const offset = drop(registry.dir, registry.uri, request)
+  const text = await completed(registry.dir, offset, { timeout })
+  if (!text) throw new Error(`type not held: ${uri} (the schema registry did not complete the request in ${timeout} s)`)
+  const done = JSON.parse(text).value?.returned
+  if (done?.status !== 'done') throw new Error(`type not held: ${uri} (${done?.message ?? 'the schema registry returned nothing'})`)
+  const [a] = opened(ctx.types, done.attachments)
+  return a.value
+}

@@ -13,7 +13,7 @@
 //               throws, or attaches what cannot be written: failed, its message
 //     -> what the request waits for: { at, folder, offset, resume: true }
 import { join } from 'bare-path'
-import { record, filled, returned, wrapped, offsetOf, outboxOf } from 'mrepo-base-request'
+import { record, filled, returned, wrapped, needed, offsetOf, outboxOf } from 'mrepo-base-request'
 
 export const WAITING = 'waiting'
 
@@ -28,7 +28,9 @@ export function park (ctx, name, request, job) {
   // what it returns, or what failed, written when it ends: collected
   Promise.resolve()
     .then(job)
-    .then(v => { const { message, attachments } = say(v); return returned(child, 'done', message, wrapped(ctx.types ?? null, attachments)) })
+    // its values' types not held requested first, where it writes them
+    // (the runtime's ctx.requestTypes, one request for types at a time)
+    .then(async v => { const { message, attachments } = say(v); await ctx.requestTypes?.(needed(ctx.types ?? null, attachments)); return returned(child, 'done', message, wrapped(ctx.types ?? null, attachments)) })
     .catch(err => returned(child, 'failed', err.cause ? `${err.message}\ncaused by: ${err.cause.message ?? err.cause}` : err.message))
     .then(r => out.put(offset, record('/outbox', r, offset)))
   return { at: '.', folder: WAITING, offset, resume: true }

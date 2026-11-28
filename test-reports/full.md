@@ -1,6 +1,6 @@
 # Test report: haiccing/base-package-haicc
 
-The package passed its `full` set: all 23 units, 373 of 373 tests and 2392 of 2392 asserts.
+The package passed its `full` set: all 23 units, 380 of 380 tests and 2424 of 2424 asserts.
 
 | | |
 |---|---|
@@ -8,11 +8,11 @@ The package passed its `full` set: all 23 units, 373 of 373 tests and 2392 of 23
 | Set | `full` |
 | Result | passed |
 | Units | 23 of 23 passed |
-| Tests | 373 of 373 passed |
-| Asserts | 2392 of 2392 passed |
-| Run | 2026-11-28 21:10 UTC |
+| Tests | 380 of 380 passed |
+| Asserts | 2424 of 2424 passed |
+| Run | 2026-11-28 22:22 UTC |
 | Bare | v1.36.0 |
-| Content | `a22b7d10d0d43847393082f4997196a78cf11a5eb62c153ce9f79723216086a9` |
+| Content | `48b5f3b95a88db4214484e9c6c84fe813870eef13494dbdf6ffca2e3dd2a8045` |
 
 ## Units
 
@@ -23,11 +23,11 @@ The package passed its `full` set: all 23 units, 373 of 373 tests and 2392 of 23
 | `/test/code` | passed | 1 of 1 | 2 of 2 |
 | `/test/mrepo` | passed | 1 of 1 | 1 of 1 |
 | `/test/package` | passed | 1 of 1 | 1 of 1 |
-| `/test/modules/pear-full-square/mrepo-base-execute` | passed | 8 of 8 | 53 of 53 |
+| `/test/modules/pear-full-square/mrepo-base-execute` | passed | 9 of 9 | 57 of 57 |
 | `/test/modules/pear-full-square/mrepo-base-haicc` | passed | 7 of 7 | 56 of 56 |
 | `/test/modules/pear-full-square/mrepo-base-info` | passed | 11 of 11 | 92 of 92 |
-| `/test/modules/pear-full-square/mrepo-base-request` | passed | 31 of 31 | 321 of 321 |
-| `/test/modules/pear-full-square/mrepo-base-runtime` | passed | 7 of 7 | 41 of 41 |
+| `/test/modules/pear-full-square/mrepo-base-request` | passed | 33 of 33 | 325 of 325 |
+| `/test/modules/pear-full-square/mrepo-base-runtime` | passed | 11 of 11 | 65 of 65 |
 | `/test/modules/pear-full-square/mrepo-base-xpath` | passed | 9 of 9 | 98 of 98 |
 | `/test/modules/pear-full-square/mycelium-avro` | passed | 9 of 9 | 73 of 73 |
 | `/test/modules/pear-full-square/mycelium-container-document` | passed | 6 of 6 | 42 of 42 |

@@ -7,7 +7,7 @@ export const HELD = '/avro/types'
 export const fileOf = uri => `${HELD}/${uri}.avsc`
 
 // The named types a schema refers to and does not define itself.
-function refers (schema) {
+export function refers (schema) {
   const defined = new Set()
   const used = new Set()
   const walk = s => {

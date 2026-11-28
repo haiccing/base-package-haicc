@@ -35,13 +35,16 @@ as its runtime starts.
 ## Also exported
 
 - `HELD`, `fileOf(uri)`: `/avro/types`, a type's file there.
+- `refers(schema)`: the named types a schema refers to and does not
+  define itself.
 
 ## Design
 
-- **Read once, at start**: a check is synchronous and reads nothing; a
-  type never changes under its fingerprint.
-- **A type not held is refused**: asking the schema registry for it,
-  through the link in the layer, and keeping what it gives, is not
-  built yet (`base-docs-vision`, "Type system").
+- **Read once, at start, and again after a type is requested**: a check
+  is synchronous and reads nothing; a type never changes under its
+  fingerprint.
+- **A type not held is refused here**; where a value is written by it,
+  the runtime requests it of the schema registry first, through the link
+  in the layer, and keeps what it gives (`request-type`).
 - **A schema that fails leaves no name behind**: each is made beside
   what is known so far.

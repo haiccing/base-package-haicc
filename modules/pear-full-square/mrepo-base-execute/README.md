@@ -31,8 +31,13 @@ branch is squashed into its target, one commit there; a failure resets instead. 
   (`{ name, type, value }`), or where its value is (`{ name, type, at }`).
   A value is written as the wrapper, its content the value's bytes by
   its type, by the types the mrepo holds, while the request can still
-  fail whole: one that cannot be written, or of a type not held, fails it
-  (`not attached: <name> (<type>)`, then why). The request is returned
+  fail whole. A type it needs and the mrepo does not hold is requested
+  of the schema registry first, through the runtime (`ctx.requestTypes`,
+  a wait in the function call; a job's the same, where the job writes
+  its values); a wrapper passed on needs none; reading a value of a
+  type not held: not built yet. One that cannot be written, or whose
+  type cannot be had, fails it (`not attached: <name> (<type>)`, or the
+  request's own why). The request is returned
   `done` with it. An action that says
   nothing fails its request; what it throws fails it too: `Failed,
   nothing of it kept.`, its message, its causes a line each. Refused as

@@ -5,7 +5,7 @@ import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
 import { request, internal, principals, ensure, drop, post, layer, record, asked, returned, outboxOf, inboxOf, nameOf, AUTHOR, PENDING, EXECUTE, DONE, NONE } from 'mrepo-base-request'
 import { execute, executed, failed, branchOf, LISTED } from '../index.js'
-import { primitiveOf } from 'mycelium-avro'
+import { primitiveOf, typeOf } from 'mycelium-avro'
 
 // Actions as a package would offer them, each saying what happened.
 const leaf = uri => uri.at(-1).split('/').pop()
@@ -50,6 +50,12 @@ const actions = {
     relay: async (exec) => {
       if (exec.resumed) return { message: 'Relayed.', attachments: exec.resumed.attachments }
       return exec.wait(async () => ({ message: 'Done.', attachments: [{ name: 'a peer', type: 'haiccing/base-package-rns/lookup-entry', content: 'AAE=', at: null }] }))
+    },
+    // a value of a type the mrepo does not hold (its type requested first); and a job's
+    noted: async () => ({ message: 'Noted.', attachments: [{ name: 'the note', type: 'haiccing/x/note', value: { text: 'hi' } }] }),
+    notedLater: async (exec) => {
+      if (exec.resumed) return { message: 'Noted later.', attachments: exec.resumed.attachments }
+      return exec.wait(async () => ({ message: 'Done.', attachments: [{ name: 'the note', type: 'haiccing/x/note', value: { text: 'later' } }] }))
     },
     // a job that attaches; resumed with its value
     job: async (exec) => {
@@ -118,7 +124,7 @@ test('failed: what stopped it said, its causes; nothing of it kept; an action th
   t.alike([r.processing.changed, r.processing.metrics.puts], [[], 1], 'nothing changed; its metrics still its own')
   t.alike((await own(ctx, 'note/quiet .')).returned.message, 'Failed, nothing of it kept.\nnothing said: note/quiet answers with what happened, in words', 'an action says what happened')
   t.alike((await own(ctx, 'note/old .')).returned.message, 'Failed, nothing of it kept.\nnot a log entry: note.old.old (what happened, said: a line)', 'a log entry is a line')
-  t.alike((await own(ctx, 'note/nope .')).returned.message, 'Refused, nothing run.\nno action: note nope (attach, both, break, carry, garbled, get, job, later, many, old, passes, put, quiet, reads, relay, spoil, there)', 'an action there is none of: refused')
+  t.alike((await own(ctx, 'note/nope .')).returned.message, 'Refused, nothing run.\nno action: note nope (attach, both, break, carry, garbled, get, job, later, many, noted, notedLater, old, passes, put, quiet, reads, relay, spoil, there)', 'an action there is none of: refused')
 })
 
 test('from the inbox: refused as it executes while its protocol is not active; active: run, sent back', async (t) => {
@@ -217,6 +223,35 @@ test('attached: a value written as the wrapper, its content the value\'s bytes; 
   await new Promise(resolve => setTimeout(resolve, 50))
   await pass(ctx); await pass(ctx)
   t.alike((await layer(ctx, DONE).read(j.name)).value.returned.message, 'The job attached: 3', 'a job waited for: what it attached written as the wrapper, handed back as a value')
+})
+
+test('a type its value needs and the mrepo does not hold: requested first (ctx.requestTypes), then written by it, in the pass and in a job; none asked when held or for a wrapper passed on; its failure fails the request', async (t) => {
+  const ctx = await mrepo(t)
+  await layer(ctx, 'protocols').put('note', {}, 'Activate note')
+  const NOTE = typeOf({ type: 'record', name: 'haiccing.x.note', fields: [{ name: 'text', type: 'string' }] })
+  const asked = []
+  // the runtime's stood in for: what it is asked recorded; the type then held (ctx.types replaced, as the runtime does)
+  ctx.requestTypes = async uris => { asked.push(uris); if (uris.includes('haiccing/x/note')) ctx.types = { ...types, type: u => (u === 'haiccing/x/note' ? NOTE : types.type(u)) } }
+  const done = await own(ctx, 'note/noted .')
+  t.alike([asked, done.returned.status, done.returned.attachments.map(a => [a.name, a.type, a.content])], [[['haiccing/x/note']], 'done', [['the note', 'haiccing/x/note', Buffer.from(NOTE.toBuffer({ text: 'hi' })).toString('base64')]]], 'asked for the type before the value is written; written by it')
+  asked.length = 0
+  await own(ctx, 'note/noted .')
+  await own(ctx, 'note/passes . note/carry .')
+  t.alike(asked, [[], []], 'held: none asked; a wrapper passed on: none')
+  // in a job: requested where the job writes it
+  ctx.types = types
+  asked.length = 0
+  const { name } = await internal(ctx, 'note/notedLater .')
+  await pass(ctx)
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await pass(ctx); await pass(ctx)
+  const later = (await layer(ctx, DONE).read(name)).value
+  t.alike([asked[0], later.returned.status, later.returned.attachments.map(a => [a.type, a.content])], [['haiccing/x/note'], 'done', [['haiccing/x/note', Buffer.from(NOTE.toBuffer({ text: 'later' })).toString('base64')]]], 'a job: the type requested in the job, its value written by it')
+  // the request for it failing: the request failed, said
+  ctx.types = types
+  ctx.requestTypes = async uris => { if (uris.length) throw new Error('type not held: haiccing/x/note (the schema registry is not reachable: no inbox)') }
+  const bad = await own(ctx, 'note/noted .')
+  t.alike([bad.returned.status, bad.returned.message.split('\n')], ['failed', ['Failed, nothing of it kept.', 'type not held: haiccing/x/note (the schema registry is not reachable: no inbox)']], 'its failure: the request failed, why said')
 })
 
 test('executed: a request returned elsewhere handed over as execute hands one; failed: a runtime\'s error in the request executing', async (t) => {

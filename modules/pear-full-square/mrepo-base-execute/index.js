@@ -79,7 +79,7 @@
 // run here (exec.run) can set it from there on, one sent on takes the flags
 // in force with it, written into its line; the entries of the request it
 // became are that request's own, there.
-import { record, continuationOf, logger, sorted, AUTHOR, EXECUTE, check, runtimeData, isInternal, principals, asked, understood, measured, returned, isReturned, refusal, carrying, words, lineOf, joined, slashed, STANDING, wrapped, opened, handed } from 'mrepo-base-request'
+import { record, continuationOf, logger, sorted, AUTHOR, EXECUTE, check, runtimeData, isInternal, principals, asked, understood, measured, returned, isReturned, refusal, carrying, words, lineOf, joined, slashed, STANDING, wrapped, opened, handed, needed } from 'mrepo-base-request'
 
 
 // The XPath machinery's own layers, and its log of physical queries there
@@ -190,14 +190,15 @@ const runtimeView = ctx => Object.freeze({
   dir: ctx.dir ?? null,
   // a request into the mrepo's own inbox, as its storage takes one
   submit: ctx.submit ?? null,
-  answer: ctx.answer ?? null,
+  completedBy: ctx.completedBy ?? null,
   // a command placed as the mrepo's own internal request, the request returned back
   own: ctx.own ?? null,
   branches: async () => (await ctx.backend.listBranches()).map(([b]) => b),
   // the protocols the runtime loaded, their configs by name
   protocols: ctx.protocols ?? {},
-  // the types the mrepo holds (its avro layer), for what reads an answer
-  types: ctx.types ?? null,
+  // the types the mrepo holds (its avro layer), for what reads an answer:
+  // read when asked, as a type requested of the registry adds to them
+  get types () { return ctx.types ?? null },
   select: uri => ctx.repo.select(abs(uri)),
   read: uri => ctx.repo.read(abs(uri)),
   find: uri => ctx.repo.find(abs(uri)),
@@ -449,6 +450,10 @@ export async function execute (ctx, { actions = {} } = {}) {
         // what it attached written as wrappers here, where a value that
         // cannot be written still fails the request whole
         const a = said(answer, protocol, action)
+        // the types its values need and the mrepo does not hold, requested
+        // of the schema registry first (a wait in the function call: the
+        // mrepo waits; the runtime's, ctx.requestTypes), then written by them
+        await ctx.requestTypes?.(needed(ctx.types ?? null, a.attachments))
         result = { ok: true, message: a.message, attachments: wrapped(ctx.types ?? null, a.attachments) }
       }
       if (!forwarded && !waited) await flush()

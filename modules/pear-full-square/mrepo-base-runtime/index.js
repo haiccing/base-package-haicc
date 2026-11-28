@@ -66,7 +66,8 @@ export { start as runtimeStart } from './external/start/index.js'
 export { stop as runtimeStop } from './external/stop/index.js'
 export { programAt, stateOf as programState, launch as launchProgram, end as endProgram } from './internal/program/index.js'
 import { typesOf, HELD, fileOf } from './internal/types/index.js'
-export { typesOf, HELD, fileOf }
+import { requestTypes, TYPE_TIMEOUT, LINK } from './internal/request-type/index.js'
+export { typesOf, HELD, fileOf, requestTypes, TYPE_TIMEOUT, LINK }
 import { pathToFileURL } from 'bare-url'
 import pkg from './package.json' with { type: 'json' }
 
@@ -174,6 +175,9 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   // (the three essential types there from its deploy), read once, now. The
   // inbox takes nothing in without them (mrepo-base-request, wrong).
   ctx.types = await typesOf(ctx.repo)
+  // A type it needs and does not hold, requested of the schema registry
+  // through its link (internal/request-type): ctx.types read again after.
+  ctx.requestTypes = uris => requestTypes(ctx, uris)
   // A request into its own inbox, as its storage takes one: the inbox layer
   // straight on git, the inbox folder otherwise (taken in from there).
   // A line of a hook or a script, as the mrepo's own: queued here, placed by
@@ -193,7 +197,7 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   })
   // a request returned, from its outbox layer: null until it is there
   // catch: not in the outbox yet: none
-  ctx.answer = offset => layer(ctx, 'outbox').read(nameOf(offset)).then(out => out.value, () => null)
+  ctx.completedBy = offset => layer(ctx, 'outbox').read(nameOf(offset)).then(out => out.value, () => null)
   // (a request, no offset yet: given as it arrives; -> its offset)
   ctx.submit = async asked => {
     let offset
