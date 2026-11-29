@@ -2,10 +2,9 @@
 // schema registry through its link, kept in its avro layer (README.md
 // beside it). A wait in the function call: the request needing it never
 // sees it; it shows in the registry's request log, as any request does.
-import { existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { uriOf } from 'mycelium-avro'
-import { filled, drop, completed, opened, MREPOS, AUTHOR } from 'mrepo-base-request'
+import { filled, drop, completed, opened, hasInbox, MREPOS, AUTHOR } from 'mrepo-base-request'
 import { typesOf, refers, fileOf } from '../types/index.js'
 
 // How long the registry is waited for, in seconds: a local mrepo, a get of
@@ -63,7 +62,7 @@ function holds (ctx, uri) {
 }
 
 // Where the registry is: by its link, side by side under the work folder's
-// mrepos/; its inbox there, or nothing is dropped (a drop makes the folder,
+// mrepos/; its inbox there (<dir>/haicc/inbox), or nothing is dropped (a drop makes the folder,
 // and the registry's deploy would then be refused, in the way).
 async function reach (ctx, uri) {
   let link
@@ -71,7 +70,7 @@ async function reach (ctx, uri) {
   try { link = JSON.parse((await ctx.repo.read(LINK)).toString()) } catch (err) { throw new Error(`type not held: ${uri} (no link to the schema registry here)`, { cause: err }) }
   if (!ctx.work) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no work folder)`)
   const dir = join(ctx.work, MREPOS, link.uri)
-  if (!existsSync(join(dir, 'inbox'))) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no inbox at ${dir})`)
+  if (!hasInbox(dir)) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no inbox at ${dir})`)
   return { uri: link.uri, dir }
 }
 
@@ -81,7 +80,7 @@ async function reach (ctx, uri) {
 async function asked (ctx, registry, uri, timeout) {
   const here = ctx.uri ?? ctx.name
   const request = filled({ protocol: 'avro-registry', action: 'get', uri: ['main', uri] }, { from: here, to: registry.uri, reply: `/${here}/avro` })
-  const offset = drop(registry.dir, registry.uri, request)
+  const offset = drop(registry.dir, request)
   const text = await completed(registry.dir, offset, { timeout })
   if (!text) throw new Error(`type not held: ${uri} (the schema registry did not complete the request in ${timeout} s)`)
   const done = JSON.parse(text).value?.returned

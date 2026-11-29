@@ -29,7 +29,7 @@ Each `type not held: <uri>`, then why:
 - `(no link to the schema registry here)`: no `avro/registry/link.json`
   (the registry itself; a package whose setup carries none): at once.
 - `(the schema registry is not reachable: no work folder)`, `(... no
-  inbox at <folder>)`: at once, nothing dropped (a drop makes the inbox
+  inbox at <folder>)` (no `<folder>/haicc/inbox`): at once, nothing dropped (a drop makes the inbox
   folder, and the registry's deploy would then be refused).
 - `(the schema registry did not complete the request in <n> s)`.
 - `(<the registry's message>)`: it failed there (`unknown type: ...`).

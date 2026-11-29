@@ -11,7 +11,7 @@ Checks the integrity of a package's mrepo side: its structure, its protocols, wh
   command; and that every name it lays in is a URI's name, and then
   data, or hidden, a name starting with a dot, and then one of those
   there are (`mycelium-uri`, `HIDDEN`): the hidden-name rule, enforced. And
-  that a layer that streams (`inbox`, `outbox`, `request/done`)
+  that a layer that streams (`haicc/inbox`, `haicc/outbox`, `request/done`)
   declares its structure in its `.layer.json`: explicit, always; one
   that declares none is a folder. And that the `avro` layer is laid in
   by the runtime package alone, its essential types; a package with a

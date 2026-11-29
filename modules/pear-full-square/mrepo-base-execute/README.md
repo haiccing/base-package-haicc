@@ -45,16 +45,28 @@ branch is squashed into its target, one commit there; a failure resets instead. 
   run.`, as at the door.
 - **A job waited for** (`exec.wait(job)`, `lib/wait.js`): an action
   parks its request until an outside job, an async function, ends; its
-  writes so far are dropped, the runtime is free meanwhile. What the job
-  says (as an action says it; what it throws: failed) is written as a
-  request returned into the mrepo's own `waiting/outbox` under an offset
-  of the mrepo's, collected as a linked mrepo's answer is, and the
-  action executed again with it: `exec.resumed`, `{ status, message,
-  attachments }`, its attachments as values. One wait a request.
+  writes so far are dropped, the runtime is free meanwhile. The job's
+  request is a subrequest: what it says (as an action says it; what it
+  throws: failed), a request returned, is handed to the runtime as its
+  promise ends (`ctx.respond(returned, key)`), which queues it in
+  `request/pending/default` under the offset `park` reserved (its key
+  that offset), addressed to the parent by its `reply`
+  (`/<uri>/execute/<key>`); no folder. What it waits for:
+  `{ at, offset, resume }`. The request protocol adds it to the
+  parent's branch as it adds a linked mrepo's answer, and the action is
+  executed again with it: `exec.resumed`, `{ status, message,
+  attachments }`, its attachments as values; both go to `request/done`.
+  Without `ctx.respond` (no runtime) the request fails, saying so. One
+  wait a request. A job runs in the runtime's memory, and its output
+  stays queued in memory until it is admitted (the runtime's pass,
+  `mrepo-base-request`'s `drain`). A stop admits nothing queued: after
+  a restart the parent stays waiting, with nothing to complete it. The
+  waiting request timing out is the `execute` layer's housekeeping, not
+  built.
 - **A command sent on** (`exec.forward(to, command)`, `lib/remote.js`): an
   action that finds its position a shortcut sends the command that follows
   to the mrepo linked there, a request of its own dropped into its inbox
-  folder: its line the command, the flags in force that hold down a
+  folder (`haicc/inbox`): its line the command, the flags in force that hold down a
   chain written into it; its answer for this request's branch (`reply`),
   its `origin` this request's offset. Nothing of the request is executed
   here; its processing ends: what it waits for is said on it

@@ -53,6 +53,18 @@ mrepo's own packages: `bare
 - A line of a hook, the mrepo's own (`ctx.own`): queued, placed by the
   next pass as an internal request, the request returned waited for in
   `request/done`.
+- A job's output (`ctx.respond(returned, key)`, called by
+  `mrepo-base-execute`'s `park` as the job's promise ends): a request
+  returned, queued in memory and admitted by the next pass into
+  `request/pending/default` as the mrepo's own (origin internal), under
+  the offset the job reserved, its key that offset: addressed to its
+  parent by its `reply`. The pass admits them by `mrepo-base-request`'s
+  `drain`, the one drain: taken off the queue only once admitted; the
+  runtime woken. The runtime the one writer still. A job runs in the
+  runtime's memory, and its output stays queued in memory until
+  admitted: a stop admits nothing queued, so after a restart the parent
+  stays waiting, with nothing to complete it. The waiting request timing
+  out is the `execute` layer's housekeeping, not built.
 - What it checks by (`ctx.types`, `typesOf(repo)`): the types its own
   mrepo holds, in its `avro` layer (`/avro/types/<org>/<package>/
   <name>.avsc`), read once as it starts, and again after a type is
@@ -62,8 +74,10 @@ mrepo's own packages: `bare
   (`ctx.requestTypes`, `internal/request-type`).
 - Its unique URI, `<swarm>/<peer>`, a path, read from its runtime layer
   (`/runtime/mrepo.json`) as it starts; its name where it has none. It is
-  how the mrepo is addressed: its inbox's topic, its requests'. In its
-  status: `repository.uri`.
+  how the mrepo is addressed: its requests', a reply to its plane
+  outbox (`/<uri>/haicc/outbox`); its boxes' records' topics are the
+  plane's positions (`/haicc/inbox`, `/haicc/outbox`). In its status:
+  `repository.uri`.
 - Its own package's protocols, passed in by its `run.js` (`run({ own })`;
   its bundle not imported again): `runtime run`, the method `external/run/`.
   `runtime/run .
@@ -84,7 +98,7 @@ mrepo's own packages: `bare
   `<repo>/runtime.sock`, else (too long for a Unix socket: nested children)
   a short path in the temporary folder named by the directory's hash
   (several mrepos in one work folder); its own folder its working place
-  (`dir`: its inbox folder, its packages); started from
+  (`dir`: its inbox folder, `haicc/inbox`, its packages); started from
   its own `packages/` (`start({ repo })`: `bare <repo>/packages/haiccing/
   base-package-runtime.bundle <repo>`).
 - Its repository opened by the setting beside it (`<work>/mrepo.json`):
@@ -97,8 +111,9 @@ mrepo's own packages: `bare
   execute protocol (`mrepo-base-execute`). It runs until it is stopped: a parent's teardown
   stops its child's.
 - **A pass is made when something arrives**, not on a clock. The inbox
-  folder is watched, and so is the outbox folder of each linked mrepo a
-  request here waits for: a file written there wakes a pass. A pass that
+  folder (`<dir>/haicc/inbox`) is watched, and so is the outbox folder
+  (`haicc/outbox`) of each linked mrepo a request here waits for: a file
+  written there wakes a pass; so does a job's output handed over. A pass that
   moved something (a branch's head changed) is followed by the next at
   once. Nothing moving and nothing arriving: nothing is listed, but for
   a slow look, the net for an event missed (`idle`, 2 s). A folder that
@@ -107,7 +122,8 @@ mrepo's own packages: `bare
 - **A pass that runs on is said**: one still running after a minute is
   reported once, on stderr and in the mrepo's folder,
   `runtime-stall.json`: the step it is at (`heads`, `post`, `intake`,
-  `own`, `request`, `execute`, `request again`, `heads again`,
+  `own`, `responses`, `request`, `execute`, `request again`, `checkpoint`,
+  `heads again`,
   `waiting`, `failed`) and since when. Until it ends, no other pass is
   made: the inbox is not taken in.
 - `stop({ repo, pid })`: a runtime ended, waited for until its process has

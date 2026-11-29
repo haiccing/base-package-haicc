@@ -8,7 +8,7 @@ import fs, { mkdtempSync, mkdirSync, rmSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, writer, openRepo } from 'mycelium-git'
-import { inboxOf, outboxOf, record, returned, wrapped, ensure, internal, post, request, layer, AUTHOR, PENDING, EXECUTE, DONE } from 'mrepo-base-request'
+import { inboxOf, outboxOf, OUTBOX, record, returned, wrapped, ensure, internal, post, request, layer, AUTHOR, PENDING, EXECUTE, DONE } from 'mrepo-base-request'
 import { execute } from 'mrepo-base-execute'
 import { primitiveOf } from 'mycelium-avro'
 import { typesOf, requestTypes, fileOf, LINK } from '../index.js'
@@ -32,7 +32,7 @@ async function mrepo (t, { link = true, inbox = true } = {}) {
   for (const b of ['main', 'protocols', 'avro']) await w.createLayer(b, `Create ${b}`, { author: AUTHOR })
   if (link) { const c = await w.change('avro'); await c.put('/registry/link.json', Buffer.from(JSON.stringify({ uri: REGISTRY }))); await c.commit('Its link', { author: AUTHOR }) }
   const registry = join(work, 'mrepos', REGISTRY)
-  if (inbox) mkdirSync(join(registry, 'inbox'), { recursive: true })
+  if (inbox) mkdirSync(join(registry, 'haicc', 'inbox'), { recursive: true })
   const ctx = { work, dir, name: 'x', uri: 'local/x', backend, repo: openRepo(backend), writer: w }
   ctx.types = await typesOf(ctx.repo)
   for (const b of [PENDING, EXECUTE, DONE]) await ensure(ctx, b)
@@ -57,7 +57,7 @@ function standIn (registry, how = () => 'done') {
       const done = as === 'done' && SCHEMAS[uri]
         ? returned(req, 'done', `${uri}: its schema.`, wrapped(TEXT, [{ name: uri, type: 'avro/string', value: JSON.stringify(SCHEMAS[uri]) }]))
         : returned(req, 'failed', `unknown type: ${uri} (not in the schema registry)`)
-      outboxOf(registry).put(offset, record('/outbox', done, offset))
+      outboxOf(registry).put(offset, record(OUTBOX, done, offset))
     }
   }, 20)
   return { arrived, stop: () => clearInterval(tick) }

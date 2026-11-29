@@ -57,7 +57,7 @@ import { openStore } from 'p2p-store'
 import { mrepos } from 'p2p-mrepo'
 import { openRepo, writer } from 'mycelium-git'
 import { nativeBackend, p2pgitBackend } from 'mycelium-git'
-import { INBOX, OUTBOX, MREPOS, inboxFolder, inboxOf, post, viewOf, gitdirOf, setting, request, principals, layer, internal, hookOf, parse, runLines, DONE, nameOf, tick, drop, record, checkpoint } from 'mrepo-base-request'
+import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, layer, internal, drain, hookOf, parse, runLines, DONE, nameOf, tick, drop, record, checkpoint } from 'mrepo-base-request'
 import { execute, failed, XPATH_LOG } from 'mrepo-base-execute'
 import { IDENTITY } from 'mrepo-base-xpath'
 export { run as runtimeRun } from './external/run/index.js'
@@ -76,7 +76,7 @@ const STALL = 60000
 
 // How many passes the xpath layer's log may wait for its checkpoint while the runtime is busy.
 export const CHECKPOINT = 100
-export { INBOX, OUTBOX, inboxFolder, viewOf, gitdirOf, setting }
+export { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, inboxFolder, viewOf, gitdirOf, setting }
 
 export const version = { name: pkg.name, version: pkg.version }
 export const HOST = 'host'
@@ -169,7 +169,9 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   // commits that moved it.
   const ctx = { work, dir, name: repo.name, backend: repo.backend, repo: openRepo(repo.backend), writer: writer(repo.backend), seen: {} }
   // Its unique URI (<swarm>/<peer>, a path), from its runtime layer; its name where
-  // it has none: how it is addressed (its inbox's topic, its requests').
+  // it has none: how it is addressed (its requests', a reply to its plane
+  // outbox: /<uri>/haicc/outbox; its boxes' topics are the plane's
+  // positions, /haicc/inbox and /haicc/outbox).
   ctx.uri = await ctx.repo.read(IDENTITY).then(b => JSON.parse(b.toString()).uri, () => null) ?? repo.name
   // What it checks by: the types its own mrepo holds, in its avro layer
   // (the three essential types there from its deploy), read once, now. The
@@ -195,13 +197,21 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
     const look = () => layer(ctx, DONE).read(name).then(done => resolve(done.value), () => setTimeout(look, 30))
     setTimeout(look, 30)
   })
+  // A job's output (mrepo-base-execute's park), a request returned, handed
+  // over as the job's promise ends: queued here, admitted at the next pass
+  // into pending as the mrepo's own (admit, origin internal), under the
+  // offset the job reserved (key: that offset), the one writer kept one;
+  // taken off the queue only once admitted (mrepo-base-request's drain).
+  // In memory only: a stop admits nothing queued.
+  ctx.responses = []
+  ctx.respond = (returned, key) => { ctx.responses.push({ returned, key }); wake() }
   // a request returned, from its outbox layer: null until it is there
   // catch: not in the outbox yet: none
-  ctx.completedBy = offset => layer(ctx, 'outbox').read(nameOf(offset)).then(out => out.value, () => null)
+  ctx.completedBy = offset => layer(ctx, OUTBOX_LAYER).read(nameOf(offset)).then(out => out.value, () => null)
   // (a request, no offset yet: given as it arrives; -> its offset)
   ctx.submit = async asked => {
     let offset
-    if (repo.storage === 'git') { offset = ctx.offset(); await post(ctx, record(`/${ctx.uri}/inbox`, asked, offset)) } else offset = drop(dir ?? viewOf(work, repo.name), ctx.uri, asked)
+    if (repo.storage === 'git') { offset = ctx.offset(); await post(ctx, record(INBOX, asked, offset)) } else offset = drop(dir ?? viewOf(work, repo.name), asked)
     wake()
     return offset
   }
@@ -336,7 +346,7 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
     }
     return { all: folders.every(f => watched.has(f)), added }
   }
-  const inbox = repo.storage !== 'git' ? join(dir ?? viewOf(work, repo.name), 'inbox') : null
+  const inbox = repo.storage !== 'git' ? inboxOf(dir ?? viewOf(work, repo.name)).folder : null
   const heads = async () => (await repo.backend.listBranches()).map(([b, c]) => `${b} ${c}`).sort().join('\n')
   let booting = false
   // (passes since the xpath layer's log was last committed)
@@ -380,6 +390,11 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
       // the lines queued as the mrepo's own: placed now, between passes
       stage = 'own'
       for (const q of ctx.queued.splice(0)) await internal(ctx, q.line, q.name)
+      // the jobs' outputs handed over: each admitted under its parent, by
+      // the request protocol's drain (the one: off the queue only once
+      // admitted; one that fails stays queued, with those after it)
+      stage = 'responses'
+      await drain(ctx)
       stage = 'request'
       await request(ctx)
       stage = 'execute'
@@ -397,9 +412,10 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
       if ((await heads()) !== before || !ctx.intake) next = ctx.intake ? 0 : Math.min(every, 20)
       else if (inbox) {
         // nothing moved: wait for what arrives: the inbox, and the answers
-        // the requests waiting here wait for
+        // the requests waiting here wait for in a linked mrepo's outbox (a
+        // job's output is handed over, ctx.respond: no folder)
         stage = 'waiting'
-        const waiting = dir ? (await principals(ctx)).filter(p => p.waits && !p.response && p.request.processing?.waiting?.folder).map(p => join(dir, p.request.processing.waiting.folder, 'outbox')) : []
+        const waiting = dir ? (await principals(ctx)).filter(p => p.waits && !p.response && p.request.processing?.waiting?.folder).map(p => outboxOf(join(dir, p.request.processing.waiting.folder)).folder) : []
         const { all, added } = watch([inbox, ...new Set(waiting)])
         next = added ? 0 : all ? idle : every
       }

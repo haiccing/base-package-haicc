@@ -137,7 +137,7 @@ test('explicit, always: a streaming layer declares its structure; without it the
     } finally { rmSync(d, { recursive: true, force: true }) }
   }
   const missing = l => [`mrepo/${l}/.layer.json: no structure declared (a streaming layer says it: "structure": { "type": "offset-files", "levels": [5, 6] }; without it the layer is a folder)`]
-  for (const l of ['inbox', 'outbox', 'request/done']) {
+  for (const l of ['haicc/inbox', 'haicc/outbox', 'request/done']) {
     t.alike(said(l, {}), missing(l), `${l}: no structure declared: said`)
     t.alike(said(l, { structure: { type: 'tree' } }), missing(l), `${l}: declared a plain tree: not a stream, said`)
     t.alike(said(l, { structure: { type: 'offset-files', levels: [5, 6] } }), [], `${l}: declared`)

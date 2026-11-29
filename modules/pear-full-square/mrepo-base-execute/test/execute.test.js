@@ -1,9 +1,9 @@
 import test from 'brittle'
-import fs, { mkdtempSync, rmSync, mkdirSync } from 'bare-fs'
+import fs, { mkdtempSync, rmSync, mkdirSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, internal, principals, ensure, drop, post, layer, record, asked, returned, outboxOf, inboxOf, nameOf, AUTHOR, PENDING, EXECUTE, DONE, NONE } from 'mrepo-base-request'
+import { request, internal, drain, principals, ensure, drop, post, layer, record, asked, returned, outboxOf, inboxOf, nameOf, AUTHOR, PENDING, EXECUTE, DONE, NONE, INBOX, OUTBOX } from 'mrepo-base-request'
 import { execute, executed, failed, branchOf, LISTED } from '../index.js'
 import { primitiveOf, typeOf } from 'mycelium-avro'
 
@@ -82,12 +82,17 @@ async function mrepo (t, name = 'x') {
   const backend = p2pgitBackend(join(dir, '.git'), { fs })
   await backend.init()
   const ctx = { work, dir, name, uri: `local/${name}`, backend, repo: openRepo(backend), writer: writer(backend), protocols, types }
+  // the runtime's ctx.respond, stood in for: a job's output queued in memory (drained by drain, in pass below)
+  ctx.responses = []
+  ctx.respond = (returned, key) => ctx.responses.push({ returned, key })
   for (const b of [PENDING, EXECUTE, DONE]) await ensure(ctx, b)
   for (const b of ['main', 'protocols']) await ctx.writer.createLayer(b, `Create ${b}`, { author: AUTHOR })
   return ctx
 }
 const heads = async ctx => Object.fromEntries(await ctx.backend.listBranches())
-const pass = async ctx => { await post(ctx); await request(ctx); await execute(ctx, { actions }); await request(ctx) }
+// (the jobs' outputs admitted by the runtime's own drain, mrepo-base-request's
+// drain: each under the offset its job reserved, its key that offset)
+const pass = async ctx => { await post(ctx); await drain(ctx); await request(ctx); await execute(ctx, { actions }); await request(ctx) }
 // the mrepo's own: placed, executed, read from done
 const own = async (ctx, line) => { const { name } = await internal(ctx, line); await pass(ctx); return (await layer(ctx, DONE).read(name)).value }
 const lines = r => r.processing.log.map(e => [e.level, e.event, e.line.replace(/\d+ ms/g, 'N ms')])
@@ -130,11 +135,11 @@ test('failed: what stopped it said, its causes; nothing of it kept; an action th
 test('from the inbox: refused as it executes while its protocol is not active; active: run, sent back', async (t) => {
   const ctx = await mrepo(t)
   const from = { from: 'terminal', reply: '/terminal' }
-  const o = drop(ctx.dir, ctx.uri, asked('note/put a hello', from))
+  const o = drop(ctx.dir, asked('note/put a hello', from))
   await pass(ctx)
   t.alike(outboxOf(ctx.dir).read(o).value.returned, { status: 'failed', message: 'Refused, nothing run.\nnot now: note put (note is not active)', attachments: [] }, 'queued at the door, refused here: the state as it is now')
   await layer(ctx, 'protocols').put('note', {}, 'Activate note')
-  const p = drop(ctx.dir, ctx.uri, asked('note/put a hello', from))
+  const p = drop(ctx.dir, asked('note/put a hello', from))
   await pass(ctx)
   const back = outboxOf(ctx.dir).read(p)
   t.alike([back.offset, back.value.command, back.value.returned.status, back.value.returned.message], [p, 'note/put a hello', 'done', 'Wrote a.txt in main.'], 'the same request back, returned')
@@ -154,18 +159,18 @@ test('a command run in the execution: its answer its own, the flags in force wit
 test('sent on: the command in a request of its own, the flags in force in its line; the principal waiting; returned with the answer, the request it became linked', async (t) => {
   const ctx = await mrepo(t)
   const y = join(ctx.dir, 'mrepos', 'y')
-  mkdirSync(join(y, 'inbox'), { recursive: true })
+  mkdirSync(join(y, 'haicc', 'inbox'), { recursive: true })
   const { name } = await internal(ctx, 'note/there . --flags log=debug -- note/get a')
   await pass(ctx)
   const [p] = await principals(ctx)
   const [there] = inboxOf(y).list()
   t.alike([p.request.processing.waiting, p.request.processing.sent], [{ at: 'y', folder: 'mrepos/y', offset: there, resume: false }, { at: 'y', mrepo: 'local/y', offset: there }], 'what it waits for, said on it; the request it became, linked')
   const sent = inboxOf(y).read(there)
-  t.alike([sent.topic, sent.value.command, sent.value.from, sent.value.to, sent.value.reply, sent.value.origin], ['/local/y/inbox', 'note/get a --flags log=debug --', 'local/x', 'local/y', `/local/x/execute/${name}`, Number(name)], 'asked of the linked mrepo: its line, the flags that hold down a chain written into it; its answer for this request\'s branch')
+  t.alike([sent.topic, sent.value.command, sent.value.from, sent.value.to, sent.value.reply, sent.value.origin], ['/haicc/inbox', 'note/get a --flags log=debug --', 'local/x', 'local/y', `/local/x/execute/${name}`, Number(name)], 'asked of the linked mrepo: its line, the flags that hold down a chain written into it; its answer for this request\'s branch')
   t.alike(Object.keys(await heads(ctx)).filter(b => b.startsWith('execute/')), [branchOf(name, EXECUTE)], 'only its request branch left: nothing of it executed here')
   // the linked mrepo's part, stood in for: the request returned, in its outbox
   const answer = { ...returned(sent.value, 'done', 'Read a.txt.', [{ name: 'the document', type: 'haiccing/base-package-note/text', content: 'CmhlbGxv' }]), processing: { ...sent.value.processing, log: [{ time: '2026-11-26T10:00:00.000Z', level: 'debug', event: 'note.get.bytes', line: 'Its text: hello.' }], metrics: { ms: 3, reads: 1, selects: 0, puts: 0, removes: 0, commits: 0 }, path: ['z'], continuation: { at: 'z', script: 'true\n' } } }
-  outboxOf(y).put(there, record('/outbox', answer, there))
+  outboxOf(y).put(there, record(OUTBOX, answer, there))
   await pass(ctx)
   await pass(ctx)
   const r = (await layer(ctx, DONE).read(name)).value
@@ -174,19 +179,30 @@ test('sent on: the command in a request of its own, the flags in force in its li
   t.alike([r.processing.log, r.processing.metrics], [[], null], 'what happened to it there is that request\'s own, in that mrepo\'s request/done: not copied')
 })
 
-test('a job waited for: the request parked, the runtime free; resumed with what the job returned', async (t) => {
+test('a job waited for: the request parked, the runtime free; its output queued under its parent, no folder; resumed with what the job returned', async (t) => {
   const ctx = await mrepo(t)
-  for (const [how, said] of [['well', 'The job ended. Three files copied.'], ['badly', 'The job failed: it broke']]) {
+  for (const [how, said, output] of [['well', 'The job ended. Three files copied.', 'done'], ['badly', 'The job failed: it broke', 'failed']]) {
     const { name } = await internal(ctx, `note/later . ${how}`)
     await pass(ctx)
     const [p] = await principals(ctx)
-    t.alike([p.request.processing.waiting.folder, p.request.processing.waiting.resume], ['waiting', true], `${how}: parked, what it waits for said on it`)
+    const { waiting } = p.request.processing
+    t.alike([waiting.at, 'folder' in waiting, waiting.resume, typeof waiting.offset], ['.', false, true, 'number'], `${how}: parked, what it waits for said on it: an offset, no folder`)
     await new Promise(resolve => setTimeout(resolve, 50))
+    t.alike(ctx.responses.map(x => [x.key, x.returned.reply, x.returned.returned.status]), [[String(waiting.offset), `/local/x/execute/${name}`, output]], `${how}: its output handed to the runtime as its promise ended, addressed to the parent, under the offset reserved`)
     await pass(ctx)
+    t.alike(ctx.responses, [], `${how}: taken off the queue once admitted`)
     await pass(ctx)
     const r = (await layer(ctx, DONE).read(name)).value
     t.alike([r.returned.status, r.returned.message, r.processing.waiting], ['done', said, null], `${how}: its action run again with what the job returned`)
+    const sub = await layer(ctx, DONE).read(nameOf(waiting.offset))
+    t.alike([sub.key, sub.value.returned.status], [String(waiting.offset), output], `${how}: the subrequest's output in done too, under its own offset`)
   }
+  t.absent(existsSync(join(ctx.dir, 'waiting')), 'no waiting box')
+  // no runtime to hand its output to: the request fails, saying so
+  delete ctx.respond
+  const { name } = await internal(ctx, 'note/later . well')
+  await pass(ctx)
+  t.alike((await layer(ctx, DONE).read(name)).value.returned.message, 'Failed, nothing of it kept.\nno runtime to hand a job\'s output to (ctx.respond)', 'park without ctx.respond: failed, said')
 })
 
 test('attached: a value written as the wrapper, its content the value\'s bytes; handed to an action as a value; one that cannot be written fails the request whole', async (t) => {
@@ -195,7 +211,7 @@ test('attached: a value written as the wrapper, its content the value\'s bytes; 
   // (avro/string: its length, then its text: 0a 'hello')
   t.alike(r.returned, { status: 'done', message: 'Its text attached.', attachments: [{ name: 'the text', type: 'avro/string', content: Buffer.from([10, ...Buffer.from('hello')]).toString('base64'), at: null }, { name: 'where it is', type: 'avro/string', content: null, at: 'main/a.txt' }] }, 'in request/done: the wrapper, its content base64; a pointer kept')
   await layer(ctx, 'protocols').put('note', {}, 'Activate note')
-  const o = drop(ctx.dir, ctx.uri, asked('note/attach .', { from: 'terminal', reply: '/terminal' }))
+  const o = drop(ctx.dir, asked('note/attach .', { from: 'terminal', reply: '/terminal' }))
   await pass(ctx)
   t.alike(outboxOf(ctx.dir).read(o).value.returned.attachments, [{ name: 'the text', type: 'avro/string', content: 'CmhlbGxv', at: null }], 'sent back as the wrapper')
   const read = await own(ctx, 'note/reads . note/attach .')
