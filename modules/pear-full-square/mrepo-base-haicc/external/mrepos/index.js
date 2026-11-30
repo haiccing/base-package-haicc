@@ -6,7 +6,7 @@ import { openRepo, p2pgitBackend } from 'mycelium-git'
 import { query } from 'mycelium-xpath'
 import { ask } from 'mrepo-base-runtime'
 import { segmented, joined } from 'mycelium-uri'
-import { MREPOS } from 'mrepo-base-request'
+import { MREPOS, latest, IDENTITY } from 'mrepo-base-request'
 
 // The registry: every mrepo's folder under mrepos/, by its unique URI, a
 // path (no mrepo's folder inside another's: a folder with .git ends it).
@@ -35,7 +35,8 @@ async function readOf (dir) {
     const r = await json(p)
     if (r?.uri && r?.at) links.push({ uri: r.uri, at: r.at })
   }
-  return { uri: (await json('/runtime/mrepo.json'))?.uri ?? null, package: list.at(-1) ?? null, links }
+  // (its identity: its topic's latest record)
+  return { uri: (await latest(repo, IDENTITY))?.value?.uri ?? null, package: list.at(-1) ?? null, links }
 }
 
 export async function mrepos (exec, { uri = ['.'] }) {

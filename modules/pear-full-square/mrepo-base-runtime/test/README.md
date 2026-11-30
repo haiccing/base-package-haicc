@@ -23,8 +23,8 @@ Shared by the tests, not a test itself. The runtime from the command line, with 
 
 ## `types.test.js`
 
-- the types an mrepo holds: read from its avro layer as its runtime starts; a type by its name, the types it names made with it; a value checked, strictly
-- an mrepo with no avro layer, or nothing in it: it holds none
+- the types an mrepo holds: read from its avro layer as its runtime starts; a type by its name, the types it names made with it
+- an mrepo with no avro layer, or nothing in it: it holds none, AVRO's own still had
 
 ## `request-type.test.js`
 
@@ -32,3 +32,4 @@ Shared by the tests, not a test itself. The runtime from the command line, with 
 - a type that cannot be had: no link, no inbox at the registry: failed at once, nothing dropped; no completion in time; the registry's failure; a named one failing, neither written
 - one request for types at a time: two at once, the second asked after the first is written; the same type asked twice at once, requested once
 - the real pass: an action attaching a value of a type not held, its type requested through the runtime's requestTypes, the request done with the wrapper; the registry silent, the request failed after the timeout, said, and the next one done
+- the registry's answer read by a fixed reader: its content, the schema type's binary, read as { text } by code made for it, no type held

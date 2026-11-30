@@ -65,6 +65,15 @@ test('a value checked against a type: a JSON value is one; where it is not, said
   t.alike(valid(typeOf('long'), 7), { valid: true }, 'a plain type')
 })
 
+test('a value checked for compatibility: read as the type by AVRO\'s resolution, a field it does not name skipped, one missing from its default; otherwise as valid', (t) => {
+  const type = typeOf(ANSWER)
+  t.alike(avro.compatible(type, { help: 'h', answer: [], more: 1 }), { valid: true }, 'a field the type does not name: skipped, compatible (valid refuses it)')
+  t.alike(avro.compatible(typeOf({ type: 'record', name: 'a.Outer', fields: [{ name: 'inner', type: ANSWER }] }), { inner: { help: 'h', answer: [], extra: true } }), { valid: true }, 'all the way down')
+  t.alike(avro.compatible(type, { help: 'h', answer: [] }), { valid: true }, 'one missing that has a default: from its default')
+  t.alike(avro.compatible(type, { help: 5, answer: ['x', 2], more: 1 }), { valid: false, problems: [{ at: 'help', expected: 'string' }, { at: 'answer/1', expected: 'string' }] }, 'a field of the wrong type: not compatible, each place said, as valid says it')
+  t.alike(avro.compatible(type, { answer: [] }).problems.map(p => p.at), ['help'], 'one missing with no default: not compatible')
+})
+
 test('a JSON value written as one type, read as another: the writer\'s extra skipped, the reader\'s missing from its default, numbers widened', (t) => {
   const writer = typeOf(ANSWER)
   const reader = typeOf({ type: 'record', name: 'org.other.help', fields: [{ name: 'help', type: 'string' }, { name: 'lines', type: 'long', default: 3 }, { name: 'answer', type: { type: 'array', items: 'string' } }] })
@@ -112,6 +121,23 @@ test('the logical types: json, any JSON value in memory; timestamp-millis, its I
   t.alike(plain(readAs(form, form, value)), value, 'through AVRO and back: the same')
   t.alike(plain(json.fromBuffer(json.toBuffer([1, { a: null }]))), [1, { a: null }], 'json: any JSON value')
   t.absent(valid(form, { args: 1, at: 'not a time' }).valid, 'a timestamp that is none: not valid')
+})
+
+test('a json subtype: the record form keeps its name, so two subtypes have distinct fingerprints; its of outside the contract; in AVRO\'s binary a string\'s bytes; a headers map of json, through AVRO and back', (t) => {
+  const named = {}
+  const form = (name, more = {}) => ({ type: 'record', logicalType: 'json', name, doc: 'a JSON value', ...more, fields: [{ name: 'text', type: 'string', doc: 'its JSON text' }] })
+  const base = typeOf(form('haiccing.basePackageRuntime.json'), named)
+  const valueType = typeOf(form('haiccing.basePackageRuntime.valueType.json', { of: 'avro/string' }), named)
+  t.alike([avro.wholeOf(base).name, avro.wholeOf(valueType).name], ['haiccing.basePackageRuntime.json', 'haiccing.basePackageRuntime.valueType.json'], 'the name by wholeOf: kept, each its own')
+  t.is(base.name, undefined, 'a logical type\'s own name: none (wholeOf names it)')
+  t.not(avro.fingerprint(base), avro.fingerprint(valueType), 'two subtypes, distinct fingerprints: the name tells them apart')
+  t.absent(avro.contractOf(valueType).includes('"of"'), 'of: outside the contract form, so the fingerprint')
+  t.is(avro.fingerprint(valueType), avro.fingerprint(typeOf(form('haiccing.basePackageRuntime.valueType.json'), {})), 'the same with or without its of')
+  t.alike([...valueType.toBuffer('haiccing/base-package-runtime/request')], [...avro.primitiveOf('avro/string').toBuffer(JSON.stringify('haiccing/base-package-runtime/request'))], 'in AVRO\'s binary: its JSON text, byte for byte a string\'s')
+  const record = typeOf({ type: 'record', name: 'haiccing.basePackageRuntime.record', doc: 'a container', fields: [{ name: 'headers', type: { type: 'map', values: 'haiccing.basePackageRuntime.json' }, default: {}, doc: 'its metadata' }] }, named)
+  const value = { headers: { valueType: 'haiccing/base-package-runtime/request', other: { any: [1, null, 'two'] } } }
+  t.alike(valid(record, value), { valid: true }, 'headers: a map of json, any JSON value a header')
+  t.alike(plain(record.fromBuffer(record.toBuffer(value))), value, 'headers through AVRO\'s binary and back: the same')
 })
 
 test('base64: bytes as base64 text in memory and in JSON, strictly; part of a schema\'s identity', (t) => {

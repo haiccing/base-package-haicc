@@ -65,15 +65,22 @@ mrepo's own packages: `bare
   admitted: after a restart its parent waits for ever, a known issue
   (`base-docs-hdlc`, `known-issues`). The waiting request timing
   out is the `execute` layer's housekeeping, not built.
-- What it checks by (`ctx.types`, `typesOf(repo)`): the types its own
-  mrepo holds, in its `avro` layer (`/avro/types/<org>/<package>/
-  <name>.avsc`), read once as it starts, and again after a type is
-  requested; handed to the request protocol's pass, which takes nothing
-  in without them. A type a value written needs and the mrepo does not
-  hold is requested of the schema registry through its link
-  (`ctx.requestTypes`, `internal/request-type`).
-- Its unique URI, `<swarm>/<peer>`, a path, read from its runtime layer
-  (`/runtime/mrepo.json`) as it starts; its name where it has none. It is
+- The types its own mrepo holds (`ctx.types`, `typesOf(repo)`), in its
+  `avro` layer (`/avro/types/<org>/<package>/<name>.avsc`), read once as
+  it starts, and again after a type is requested: for what its code does
+  not know, a value whose type its data names (an attachment's content).
+  None laid in at deploy: the record, the request, an attachment's
+  wrapper and the registry's answer are read and written by code made
+  for them, checked against their declared types at build time
+  (`base-docs-avro`, "Build time and runtime apart"); nothing is checked
+  by a type where it is read (internal is trusted). A type a value
+  written needs and the mrepo does not hold is requested of the schema
+  registry through its link (`ctx.requestTypes`,
+  `internal/request-type`), its answer read by a fixed reader
+  (`schemaRead`).
+- Its unique URI, `<swarm>/<peer>`, a path, read from its identity
+  topic's latest record (`/runtime/identity`, written at deploy) as it
+  starts; its name where it has none. It is
   how the mrepo is addressed: its requests', a reply to its plane
   outbox (`/<uri>/haicc/outbox`); its boxes' records' topics are the
   plane's positions (`/haicc/inbox`, `/haicc/outbox`). In its status:
@@ -91,7 +98,7 @@ mrepo's own packages: `bare
   (`internal/program`); `runtime/lay . <path>`: a package's runtime
   config, its hooks, laid into the runtime layer: the second half of a
   deploy, for a platform (`<path>` a package placed in the mrepo's
-  folder, by its path there). Without `service` (no `runtime/service.json`): no
+  folder, by its path there). Without `service` (no `runtime/service-state` topic): no
   gate, and the runtime keeps running until stopped.
 - An mrepo by its directory (`run({ repo })`, as `ask`, `start`, `open`):
   `<work>/mrepos/<name>`, on the filesystem storage, its socket
@@ -167,4 +174,4 @@ mrepo's own packages: `bare
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the runtime from the command line (its version, a bad call); a package's program placed, started, stopped, its config laid; the types an mrepo holds, from its avro layer; a type requested of a registry stood in for, and through a real pass; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the runtime from the command line (its version, a bad call); a package's program placed, started, stopped, its config laid; the types an mrepo holds, from its avro layer; a type requested of a registry stood in for, and through a real pass; the registry's answer read by its fixed reader; each test by its name in [test/](test/).

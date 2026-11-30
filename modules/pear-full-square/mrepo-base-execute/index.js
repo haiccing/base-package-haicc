@@ -90,7 +90,7 @@
 // run here (exec.run) can set it from there on, one sent on takes the flags
 // in force with it, written into its line; the entries of the request it
 // became are that request's own, there.
-import { record, continuationOf, logger, sorted, AUTHOR, EXECUTE, check, runtimeData, isInternal, principals, asked, understood, measured, returned, isReturned, refusal, carrying, words, lineOf, joined, slashed, STANDING, wrapped, opened, handed, needed } from 'mrepo-base-request'
+import { requestRecord, continuationOf, logger, sorted, AUTHOR, EXECUTE, check, runtimeData, isInternal, principals, asked, understood, measured, returned, isReturned, refusal, carrying, words, lineOf, joined, slashed, STANDING, wrapped, opened, handed, needed } from 'mrepo-base-request'
 
 
 // The XPath machinery's own layers, and its log of physical queries there
@@ -123,8 +123,8 @@ const causesOf = err => { const out = []; for (let c = err?.cause; c && out.leng
 export const TARGETS = ['main', 'runtime', 'info', 'protocols', 'links']
 
 // A path as the execution reads and writes by, given either way: relative
-// from the mrepo's root (runtime/service.json), or slash-led
-// (/runtime/service.json), meaning the same.
+// from the mrepo's root (runtime/hooks/boot.haicc), or slash-led
+// (/runtime/hooks/boot.haicc), meaning the same.
 const abs = path => (path.startsWith('/') ? path : slashed(path))
 
 // What is not there, said with what is: the protocol (the mrepo's
@@ -186,7 +186,7 @@ export async function failed (ctx, why) {
     if (isReturned(p.request) || p.waiting) continue // done already; or waiting: not executing
     const { log, entries } = logger()
     log('error', 'runtime.failed', why)
-    await executed(ctx, p.name, record(`/${EXECUTE}`, returned(logged(p.request, entries), 'failed', `Failed: the runtime's pass over it.\n${why}`), Number(p.name)))
+    await executed(ctx, p.name, requestRecord(`/${EXECUTE}`, returned(logged(p.request, entries), 'failed', `Failed: the runtime's pass over it.\n${why}`), Number(p.name)))
     names.push(p.name)
   }
   return names
@@ -230,7 +230,7 @@ export async function execute (ctx, { actions = {} } = {}) {
     const number = p.number
     const request = p.request
     const form = request.form
-    const written = r => executed(ctx, name, record(`/${EXECUTE}`, r, Number(name)))
+    const written = r => executed(ctx, name, requestRecord(`/${EXECUTE}`, r, Number(name)))
     // returned already (a pass interrupted before the merge): merged now
     if (isReturned(request)) { await w.merge(p.branch, EXECUTE, `Merge ${name}: executed`, { author: AUTHOR }); await close(backend, number, EXECUTE); continue }
     // Waiting for its subrequest's answer: not being processed. Its
@@ -497,7 +497,7 @@ export async function execute (ctx, { actions = {} } = {}) {
         const sent = forwarded ? pass(ctx, name, request, forwarded.to, forwarded.command, flags) : request.sent
         const waiting = waited ? park(ctx, name, request, waited) : { resume: false }
         const c = await w.change(await open(w, backend, number, EXECUTE))
-        await c.put(`/${name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, { ...logged(request, entries), sent, processing: { ...logged(request, entries).processing, waiting } }, Number(name))) + '\n'))
+        await c.put(`/${name}.json`, Buffer.from(JSON.stringify(requestRecord(`/${EXECUTE}`, { ...logged(request, entries), sent, processing: { ...logged(request, entries).processing, waiting } }, Number(name))) + '\n'))
         await c.commit(waited ? `${name}: waiting for a job` : `${name}: sent on to ${forwarded.to.at}, waiting`, { author: AUTHOR })
       } catch (err) {
         write('error', 'request.failed', `${err.message}.`)

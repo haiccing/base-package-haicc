@@ -1,7 +1,7 @@
 // A URI resolved on a context written here: its files by path, read as a
 // repository's tree would be.
 import test from 'brittle'
-import { query as result, NODE, shortcutOf, shortcutsAt, linkOf, linked, linkPath, swarmOf, namespaceOf, uriOf, IDENTITY, SHORTCUTS, LINKS, MAIN } from '../index.js'
+import { query as result, NODE, shortcutOf, shortcutsAt, linkOf, linked, linkPath, swarmOf, namespaceOf, uriOf, SHORTCUTS, LINKS, MAIN } from '../index.js'
 
 // (an execution context standing in: the tree, a node its path here; a
 // file that may not be there; the log, kept; a step run as it is)
@@ -115,7 +115,6 @@ test('the paths: a shortcut\'s entry, a link\'s record, the unique URIs', (t) =>
   t.is(SHORTCUTS, '.shortcuts.json')
   t.is(shortcutOf('swarms/swarm-1/peer-1'), 'main/swarms/swarm-1/peer-1/.shortcuts.json')
   t.alike([LINKS, linkPath('k-host')], ['links', 'links/k-host.json'], 'a link\'s record: in the links layer, by the link\'s own key')
-  t.is(IDENTITY, '/runtime/mrepo.json')
   t.is(swarmOf('local/boot'), 'local')
   t.is(swarmOf('boot'), 'local', 'no swarm: local')
   t.is(uriOf('local/boot', 'host'), 'local/host', 'what the boot mrepo creates: local/<name>')

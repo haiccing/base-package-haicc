@@ -1,5 +1,5 @@
 // Values under a schema, whatever their encoding: a value checked against
-// a type, and a value written as one type read as another. A JSON value is
+// a type (strictly, or for compatibility), and a value written as one type read as another. A JSON value is
 // one: our JSON keeps AVRO's shapes (base-docs-avro, "Data shapes").
 import { resolverOf } from './types.js'
 
@@ -8,9 +8,19 @@ import { resolverOf } from './types.js'
 // { valid: false, problems: [{ at, expected }] }: where it is not (the
 // path in the value, / between its parts, '' the value itself) and the
 // type expected there (a record's name, where a field of it is not its).
-export function valid (type, value) {
+export const valid = (type, value) => checked(type, value, { strict: true })
+
+// Does the value read as the type, by AVRO's resolution? Compatibility, not
+// strictness (base-docs-avro, "Build time and runtime apart"): a field the
+// type does not name skipped, one missing from its default; otherwise as
+// valid, its return the same. What a build-time check of a structure fixed
+// in code asks of its declared type.
+export const compatible = (type, value) => checked(type, value, { strict: false })
+
+// valid's and compatible's one body: strictness their one difference.
+function checked (type, value, { strict }) {
   const problems = []
-  type.isValid(value, { noUndeclaredFields: true, errorHook: (path, any, expected) => problems.push({ at: path.join('/'), expected: expected.name ?? expected.typeName ?? String(expected) }) })
+  type.isValid(value, { noUndeclaredFields: strict, errorHook: (path, any, expected) => problems.push({ at: path.join('/'), expected: expected.name ?? expected.typeName ?? String(expected) }) })
   return problems.length ? { valid: false, problems } : { valid: true }
 }
 

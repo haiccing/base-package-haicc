@@ -1,7 +1,9 @@
 // AVRO types (avsc, Bare's fork), with our logical types:
-//   json              a record of one string, its JSON text: in memory any
-//                     JSON value; the first build's, not used by what is
-//                     brought to the request (base-docs-avro, "Data shapes")
+//   json              a named record of one string, its JSON text: in
+//                     memory and in JSON any JSON value, in AVRO's binary
+//                     its text (a string's bytes); the record form keeps
+//                     its name, so a declared subtype of json is told
+//                     apart by it (base-docs-avro, "Data shapes")
 //   timestamp-millis  a long, milliseconds since the epoch: in memory its
 //                     ISO 8601 text, as a record's timestamp is in JSON
 //   base64            bytes: in memory and in JSON its base64 text (ours,

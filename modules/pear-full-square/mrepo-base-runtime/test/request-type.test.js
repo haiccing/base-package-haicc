@@ -1,23 +1,26 @@
 // A type requested of the schema registry, on an mrepo made for the test
 // and a registry stood in for: an inbox folder the test reads, its outbox
 // written as the registry writes it (the request returned done, the schema
-// attached as a text). Then the real pass: the request and execute passes
+// attached by the registry's type, haiccing/base-component-avro-registry/schema,
+// its content built). Then the real pass: the request and execute passes
 // run by hand, an action attaching a value of a type not held.
 import test from 'brittle'
 import fs, { mkdtempSync, mkdirSync, rmSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, writer, openRepo } from 'mycelium-git'
-import { inboxOf, outboxOf, OUTBOX, record, returned, wrapped, ensure, internal, post, request, layer, AUTHOR, PENDING, EXECUTE, DONE } from 'mrepo-base-request'
+import { inboxOf, outboxOf, OUTBOX, requestRecord, returned, ensure, internal, post, request, layer, AUTHOR, PENDING, EXECUTE, DONE } from 'mrepo-base-request'
 import { execute } from 'mrepo-base-execute'
 import { primitiveOf } from 'mycelium-avro'
-import { typesOf, requestTypes, fileOf, LINK } from '../index.js'
+import { typesOf, requestTypes, schemaRead, fileOf, LINK, SCHEMA } from '../index.js'
 
 const NOTE = { type: 'record', name: 'haiccing.testFixture.note', fields: [{ name: 'text', type: 'string' }, { name: 'part', type: ['null', 'haiccing.testFixture.part'], default: null }] }
 const PART = { type: 'record', name: 'haiccing.testFixture.part', fields: [{ name: 'n', type: 'long' }] }
 const SCHEMAS = { 'haiccing/test-fixture/note': NOTE, 'haiccing/test-fixture/part': PART }
 const REGISTRY = 'local/avro-registry'
-const TEXT = { type: uri => { const t = primitiveOf(uri); if (!t) throw new Error(`type not held: ${uri}`); return t } }
+// The registry's attachment stood in for, as its fixed writer builds it: the
+// schema type's binary (a record of one string: the string's), base64.
+const attached = (uri, text) => ({ name: uri, type: SCHEMA, content: Buffer.from(primitiveOf('avro/string').toBuffer(text)).toString('base64') })
 
 // An mrepo in a work folder: its avro layer (and its link, unless none),
 // the layers a request needs; the registry's folder beside it, its inbox
@@ -40,7 +43,7 @@ async function mrepo (t, { link = true, inbox = true } = {}) {
 }
 
 // The registry stood in for: each request that arrives completed as the
-// registry would (its schema attached as a text), or failed, or not at
+// registry would (its schema attached by its type), or failed, or not at
 // all; what arrived kept. -> { arrived, stop }
 function standIn (registry, how = () => 'done') {
   const arrived = []
@@ -55,9 +58,9 @@ function standIn (registry, how = () => 'done') {
       const as = how(uri)
       if (as === 'silent') continue
       const done = as === 'done' && SCHEMAS[uri]
-        ? returned(req, 'done', `${uri}: its schema.`, wrapped(TEXT, [{ name: uri, type: 'avro/string', value: JSON.stringify(SCHEMAS[uri]) }]))
+        ? returned(req, 'done', `${uri}: its schema.`, [attached(uri, JSON.stringify(SCHEMAS[uri]))])
         : returned(req, 'failed', `unknown type: ${uri} (not in the schema registry)`)
-      outboxOf(registry).put(offset, record(OUTBOX, done, offset))
+      outboxOf(registry).put(offset, requestRecord(OUTBOX, done, offset))
     }
   }, 20)
   return { arrived, stop: () => clearInterval(tick) }
@@ -152,4 +155,10 @@ test('the real pass: an action attaching a value of a type not held, its type re
   const failed = await qrun('note/attach .')
   t.alike([failed.returned.status, failed.returned.message.split('\n')[1]], ['failed', 'type not held: haiccing/test-fixture/part (the schema registry did not complete the request in 0.3 s)'], 'the registry silent: failed after the timeout, said')
   t.is((await qrun('note/say .')).returned.status, 'done', 'the next request taken in and done')
+})
+
+test('the registry\'s answer read by a fixed reader: its content, the schema type\'s binary, read as { text } by code made for it, no type held', (t) => {
+  const text = JSON.stringify(NOTE)
+  t.is(SCHEMA, 'haiccing/base-component-avro-registry/schema', 'the type the registry declares and attaches by')
+  t.alike(schemaRead(attached('haiccing/test-fixture/note', text).content), { text }, 'read back: the schema\'s JSON text')
 })

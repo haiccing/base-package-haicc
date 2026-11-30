@@ -1,8 +1,8 @@
 {
   "package": "haiccing/base-package-haicc",
-  "content": "e7a224b4ecb1481e9f21e2bb05876a10dcfc9a656330ad22eb7a0335c4a0f340",
+  "content": "65776805729250bd93371a56e234ce1abe8125793bab2059bace62cf1316130d",
   "bare": "v1.36.0",
-  "date": "2026-11-29T23:55:59.730Z",
+  "date": "2026-11-30T09:30:02.468Z",
   "set": "full",
   "ok": true,
   "units": [
@@ -114,12 +114,12 @@
       "unit": "/test/modules/pear-full-square/mrepo-base-request",
       "ok": true,
       "tests": {
-        "passed": 37,
-        "total": 37
+        "passed": 38,
+        "total": 38
       },
       "asserts": {
-        "passed": 355,
-        "total": 355
+        "passed": 369,
+        "total": 369
       },
       "failures": []
     },
@@ -127,12 +127,12 @@
       "unit": "/test/modules/pear-full-square/mrepo-base-runtime",
       "ok": true,
       "tests": {
-        "passed": 11,
-        "total": 11
+        "passed": 12,
+        "total": 12
       },
       "asserts": {
-        "passed": 65,
-        "total": 65
+        "passed": 67,
+        "total": 67
       },
       "failures": []
     },
@@ -144,8 +144,8 @@
         "total": 9
       },
       "asserts": {
-        "passed": 98,
-        "total": 98
+        "passed": 97,
+        "total": 97
       },
       "failures": []
     },
@@ -153,12 +153,12 @@
       "unit": "/test/modules/pear-full-square/mycelium-avro",
       "ok": true,
       "tests": {
-        "passed": 9,
-        "total": 9
+        "passed": 11,
+        "total": 11
       },
       "asserts": {
-        "passed": 73,
-        "total": 73
+        "passed": 86,
+        "total": 86
       },
       "failures": []
     },
@@ -300,8 +300,8 @@
         "total": 28
       },
       "asserts": {
-        "passed": 101,
-        "total": 101
+        "passed": 106,
+        "total": 106
       },
       "failures": []
     }

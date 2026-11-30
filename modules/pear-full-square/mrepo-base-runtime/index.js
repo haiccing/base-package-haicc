@@ -59,17 +59,16 @@ import { openStore } from 'p2p-store'
 import { mrepos } from 'p2p-mrepo'
 import { openRepo, writer } from 'mycelium-git'
 import { nativeBackend, p2pgitBackend } from 'mycelium-git'
-import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, continues, layer, internal, drain, hookOf, parse, runLines, PENDING, DONE, nameOf, tick, drop, record, checkpoint } from 'mrepo-base-request'
+import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, continues, layer, internal, drain, hookOf, parse, runLines, PENDING, DONE, nameOf, tick, drop, requestRecord, latest, IDENTITY, checkpoint } from 'mrepo-base-request'
 import { execute, failed, XPATH_LOG } from 'mrepo-base-execute'
-import { IDENTITY } from 'mrepo-base-xpath'
 export { run as runtimeRun } from './external/run/index.js'
 export { lay as runtimeLay } from './external/lay/index.js'
 export { start as runtimeStart } from './external/start/index.js'
 export { stop as runtimeStop } from './external/stop/index.js'
 export { programAt, stateOf as programState, launch as launchProgram, end as endProgram } from './internal/program/index.js'
 import { typesOf, HELD, fileOf } from './internal/types/index.js'
-import { requestTypes, TYPE_TIMEOUT, LINK } from './internal/request-type/index.js'
-export { typesOf, HELD, fileOf, requestTypes, TYPE_TIMEOUT, LINK }
+import { requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA } from './internal/request-type/index.js'
+export { typesOf, HELD, fileOf, requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA }
 import { pathToFileURL } from 'bare-url'
 import pkg from './package.json' with { type: 'json' }
 
@@ -170,14 +169,17 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   // No log of its own: what happens to a request is in its document and the
   // commits that moved it.
   const ctx = { work, dir, name: repo.name, backend: repo.backend, repo: openRepo(repo.backend), writer: writer(repo.backend), seen: {} }
-  // Its unique URI (<swarm>/<peer>, a path), from its runtime layer; its name where
+  // Its unique URI (<swarm>/<peer>, a path), its identity topic's latest record
+  // (/runtime/identity, written at deploy); its name where
   // it has none: how it is addressed (its requests', a reply to its plane
   // outbox: /<uri>/haicc/outbox; its boxes' topics are the plane's
   // positions, /haicc/inbox and /haicc/outbox).
-  ctx.uri = await ctx.repo.read(IDENTITY).then(b => JSON.parse(b.toString()).uri, () => null) ?? repo.name
-  // What it checks by: the types its own mrepo holds, in its avro layer
-  // (the three essential types there from its deploy), read once, now. The
-  // inbox takes nothing in without them (mrepo-base-request, wrong).
+  ctx.uri = (await latest(ctx.repo, IDENTITY))?.value?.uri ?? repo.name
+  // The types its own mrepo holds, in its avro layer, read once, now: for
+  // what its code does not know, a value whose type its data names (an
+  // attachment's content). None laid in: what the code knows it reads and
+  // writes by code made for it (base-docs-avro, "Build time and runtime
+  // apart").
   ctx.types = await typesOf(ctx.repo)
   // A type it needs and does not hold, requested of the schema registry
   // through its link (internal/request-type): ctx.types read again after.
@@ -213,7 +215,7 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   // (a request, no offset yet: given as it arrives; -> its offset)
   ctx.submit = async asked => {
     let offset
-    if (repo.storage === 'git') { offset = ctx.offset(); await post(ctx, record(INBOX, asked, offset)) } else offset = drop(dir ?? viewOf(work, repo.name), asked)
+    if (repo.storage === 'git') { offset = ctx.offset(); await post(ctx, requestRecord(INBOX, asked, offset)) } else offset = drop(dir ?? viewOf(work, repo.name), asked)
     wake()
     return offset
   }

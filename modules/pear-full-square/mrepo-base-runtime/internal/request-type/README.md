@@ -40,6 +40,12 @@ Each `type not held: <uri>`, then why:
 
 - `TYPE_TIMEOUT`: 10, in seconds.
 - `LINK`: `/avro/registry/link.json`.
+- `SCHEMA`: `haiccing/base-component-avro-registry/schema`, the type of
+  the schema the registry attaches (its package declares it).
+- `schemaRead(content)`: the registry's answer read by a fixed reader,
+  `{ text }`: an attachment's content, the base64 text of AVRO's binary
+  of a `schema` (a record of one string, its binary the string's), read
+  by code made for it, not by the types the mrepo holds.
 
 ## Design
 
@@ -47,8 +53,14 @@ Each `type not held: <uri>`, then why:
   a filled request (`uri: ['main', <uri>]`; a URI's characters never a
   command's words), from this mrepo to the link's, its reply
   `/<mrepo>/avro`, dropped into the registry's inbox, its completion
-  waited for (`completed`); the schema its attachment, a text, read by
-  `opened`.
+  waited for (`completed`); the schema its attachment, of the registry's
+  type (`SCHEMA`), read by the fixed reader (`schemaRead`).
+- **The registry's answer, a fixed structure** (`base-docs-avro`,
+  "Build time and runtime apart"): read by code made for it, nothing
+  preloaded, no type needed to read it; checked at build time against
+  the registry's declared type, by compatibility, in the registry
+  component's `types` test; a schema never changes under its URI, so
+  the reader stays right.
 - **Where the registry is**: `<work>/mrepos/<link's uri>`, mrepos side by
   side by their unique URIs.
 - **The closure first, one commit**: what a type names is requested

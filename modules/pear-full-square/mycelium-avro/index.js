@@ -18,6 +18,9 @@
 //                                both ways; its core type and its variant
 //   valid(type, value)           { valid } or { valid: false, problems };
 //                                strict: no field its type does not name
+//   compatible(type, value)      the same, by AVRO's resolution: a field the
+//                                type does not name skipped, one missing
+//                                from its default (a build-time check)
 //   readAs(writer, reader, value, { like })
 //                                a value of one type read as another
 //   is(writer, reader)           { is } or { is: false, why }: AVRO's own
@@ -27,4 +30,4 @@
 export { typeOf, canonicalOf, contractOf, fingerprint, wholeOf, primitiveOf, isPrimitive, PRIMITIVES, is, isLike, resolverOf, LOGICAL } from './lib/types.js'
 export { fingerprintOf, rabin, bytesOf, hexOf, isFingerprint } from './lib/fingerprint.js'
 export { fullnameOf, uriOf, partsOf } from './lib/names.js'
-export { valid, readAs } from './lib/values.js'
+export { valid, compatible, readAs } from './lib/values.js'

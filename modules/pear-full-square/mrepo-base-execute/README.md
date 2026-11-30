@@ -133,7 +133,7 @@ Run by the repository's runtime
 mrepo's packages'; its tests run it with actions of their own. An
 action writes the targets the mrepo has: `main`, `runtime`, `info`,
 `protocols`, `links`. A path it reads or writes by is given relative from the
-mrepo's root (`runtime/service.json`) or slash-led, the same.
+mrepo's root (`runtime/hooks/boot.haicc`) or slash-led, the same.
 
 ## Tests
 

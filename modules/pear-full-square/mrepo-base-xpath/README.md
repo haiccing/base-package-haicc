@@ -35,7 +35,8 @@ the link's record, by the key the shortcut names:
 ## Unique URIs
 
 Every mrepo has a unique URI, a path, `<namespace>/<name>`, in its
-runtime layer (`/runtime/mrepo.json`). What the boot mrepo creates is
+runtime layer (the identity topic, `/runtime/identity`: its latest
+record, `mrepo-base-request`'s `IDENTITY`). What the boot mrepo creates is
 `local/<name>`: `local/host`; `local` is the namespace of what is in
 none. A swarm's peer, deployed at `swarms/<swarm>/<name>`, is
 `<swarm>/<name>`; a how-to's mrepo, below a `howtos` node, the path

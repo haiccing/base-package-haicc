@@ -1,12 +1,14 @@
 # types
 
-What a runtime checks by: the types its own mrepo holds, in its `avro` layer.
+The types a runtime's own mrepo holds, in its `avro` layer, for what its code does not know.
 
-A runtime checks a record by the types in its own mrepo's `avro` layer,
-`avro/types/<org>/<package>/<name>.avsc`, whichever mrepo it runs
-(`base-docs-package`, `mrepo/avro/`). The three essential types are
-there from the deploy, the runtime package's own. No folder outside the
-mrepo is read, and no other mrepo.
+A runtime has its types from its own mrepo's `avro` layer,
+`avro/types/<org>/<package>/<name>.avsc` (`base-docs-package`,
+`mrepo/avro/`): a value whose type its data names (an attachment's
+content) is read and written by them. None is laid in at deploy: what
+the code knows it reads and writes by code made for it, checked at
+build time (`base-docs-avro`, "Build time and runtime apart"). No
+folder outside the mrepo is read, and no other mrepo.
 
 ## Signature
 
@@ -15,15 +17,12 @@ as its runtime starts.
 
 ## Returns
 
-`{ held, type, valid }`:
+`{ type }`:
 
-- `held`: the URIs of the types it holds, sorted.
 - `type(uri)`: the type of that name (`mycelium-avro`'s), made when
   first asked and kept; the types it refers to by name made first. One
   of AVRO's own, by its URI (`avro/string`, ...): a type every mrepo
-  has, with no file in its layer and not in `held`.
-- `valid(uri, value)`: the value checked against it, strictly:
-  `{ valid: true }` or `{ valid: false, problems }`.
+  has, with no file in its layer.
 
 ## Errors
 
@@ -40,9 +39,8 @@ as its runtime starts.
 
 ## Design
 
-- **Read once, at start, and again after a type is requested**: a check
-  is synchronous and reads nothing; a type never changes under its
-  fingerprint.
+- **Read once, at start, and again after a type is requested**: a type
+  is had without a read; a type never changes under its URI.
 - **A type not held is refused here**; where a value is written by it,
   the runtime requests it of the schema registry first, through the link
   in the layer, and keeps what it gives (`request-type`).

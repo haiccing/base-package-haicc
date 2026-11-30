@@ -3,8 +3,8 @@
 // beside it). A wait in the function call: the request needing it never
 // sees it; it shows in the registry's request log, as any request does.
 import { join } from 'bare-path'
-import { uriOf } from 'mycelium-avro'
-import { filled, drop, completed, opened, hasInbox, MREPOS, AUTHOR } from 'mrepo-base-request'
+import { uriOf, primitiveOf } from 'mycelium-avro'
+import { filled, drop, completed, hasInbox, MREPOS, AUTHOR } from 'mrepo-base-request'
 import { typesOf, refers, fileOf } from '../types/index.js'
 
 // How long the registry is waited for, in seconds: a local mrepo, a get of
@@ -12,6 +12,17 @@ import { typesOf, refers, fileOf } from '../types/index.js'
 export const TYPE_TIMEOUT = 10
 // The link to the registry, in the avro layer (a package's setup).
 export const LINK = '/avro/registry/link.json'
+// The type of the schema the registry attaches (its package declares it).
+export const SCHEMA = 'haiccing/base-component-avro-registry/schema'
+
+// The registry's answer read by code made for its type, not by the types the
+// mrepo holds (nothing is preloaded; base-docs-avro, "Build time and runtime
+// apart"): an attachment's content, the base64 text of AVRO's binary of a
+// schema (SCHEMA: a record of one string, `text`, the schema's JSON text),
+// whose binary is the string's. -> { text }. Checked at build time against
+// the declared type, by compatibility (the registry component's test); a
+// schema never changes under its URI, so the fixed reader stays right.
+export const schemaRead = content => ({ text: primitiveOf('avro/string').fromBuffer(Buffer.from(content, 'base64')) })
 
 // One request for types at a time: the pass and a job never write the
 // avro layer at once.
@@ -76,7 +87,8 @@ async function reach (ctx, uri) {
 
 // One type asked of the registry: a filled request (a URI's characters
 // never a command's words), dropped into its inbox, its completion waited
-// for; the schema its attachment, a text. -> the schema's text
+// for; the schema its attachment, of the registry's type, read by the fixed
+// reader. -> the schema's text
 async function asked (ctx, registry, uri, timeout) {
   const here = ctx.uri ?? ctx.name
   const request = filled({ protocol: 'avro-registry', action: 'get', uri: ['main', uri] }, { from: here, to: registry.uri, reply: `/${here}/avro` })
@@ -85,6 +97,6 @@ async function asked (ctx, registry, uri, timeout) {
   if (!text) throw new Error(`type not held: ${uri} (the schema registry did not complete the request in ${timeout} s)`)
   const done = JSON.parse(text).value?.returned
   if (done?.status !== 'done') throw new Error(`type not held: ${uri} (${done?.message ?? 'the schema registry returned nothing'})`)
-  const [a] = opened(ctx.types, done.attachments)
-  return a.value
+  const [a] = done.attachments
+  return schemaRead(a.content).text
 }

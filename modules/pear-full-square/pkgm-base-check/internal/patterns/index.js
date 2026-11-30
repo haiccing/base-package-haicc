@@ -15,10 +15,11 @@ export const PATTERNS = {
   'mrepo-definition': 'a list, mrepo/packages/.layer.json: the packages an mrepo is made of',
   layer: 'a layer of its own in mrepo/, beyond the packages and the runtime',
   hooks: 'mrepo/runtime/hooks/: commands run on a status transition',
-  service: 'mrepo/runtime/service.json: a service-managed mrepo',
+  service: 'mrepo/runtime/service-state/: a service-managed mrepo, its service state\'s first record laid',
   'continuation-script': 'scripts/: commands run where the haicc command points, by name (haicc/file)',
   schemas: 'schemas/: the AVRO schemas it carries, each named by its URI, registered when it is deployed',
-  types: 'types/: the core types it declares, an AVRO schema each (<name>.avsc), named by its URI',
+  types: 'types/: the core types it declares, an AVRO schema each (<name>.avsc, at any depth: a declared variant below its base\'s folder), named by its URI',
+  variants: 'mrepo/avro/variants/: the variants its setup lays into an mrepo\'s avro layer, a type\'s use at a position, by its URI',
   commission: 'mrepo/runtime/hooks/commission.haicc or decommission.haicc: what the mrepo does once deployed (its components deployed, its service brought up) and before its teardown (what it deployed torn down)',
   documents: '"documents": "store" in its list: every package in the install\'s store documented, beyond the list',
   program: 'a hook that starts a placed package\'s program beside the mrepo (runtime/start)',
@@ -63,10 +64,11 @@ export function patternsOf (pkg, { platforms = [] } = {}) {
   if (has('mrepo/runtime/hooks') && readdirSync(join(pkg, 'mrepo', 'runtime', 'hooks')).some(f => /^\s*runtime\/start\b/m.test(readFileSync(join(pkg, 'mrepo', 'runtime', 'hooks', f), 'utf8')))) out.push('program')
   if (list && !docs && platforms.includes(basename(dirname(pkg)))) out.push(componentPattern(basename(dirname(pkg))))
   if (typeof pj.platform === 'string') out.push('platform')
-  if (has('mrepo/runtime/service.json')) out.push('service')
+  if (has('mrepo/runtime/service-state')) out.push('service')
   if (has('scripts')) out.push('continuation-script')
   if (has('schemas')) out.push('schemas')
   if (has('types')) out.push('types')
+  if (!docs && has('mrepo/avro/variants')) out.push('variants')
   if (has('mrepo/runtime/hooks/commission.haicc') || has('mrepo/runtime/hooks/decommission.haicc')) out.push('commission')
   if (list && json(join(pkg, 'mrepo', 'packages', '.layer.json')).documents !== undefined) out.push('documents')
   if (dirs(join(pkg, 'howto')).some(n => existsSync(join(pkg, 'howto', n, 'steps.haicc')))) out.push('howto')

@@ -3,7 +3,7 @@ import fs, { mkdtempSync, rmSync, mkdirSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, openRepo, writer } from 'mycelium-git'
-import { request, internal, drain, principals, ensure, drop, post, layer, record, asked, returned, outboxOf, inboxOf, nameOf, AUTHOR, PENDING, EXECUTE, DONE, NONE, INBOX, OUTBOX } from 'mrepo-base-request'
+import { request, internal, drain, principals, ensure, drop, post, layer, requestRecord, asked, returned, outboxOf, inboxOf, nameOf, AUTHOR, PENDING, EXECUTE, DONE, NONE, INBOX, OUTBOX } from 'mrepo-base-request'
 import { execute, executed, failed, branchOf, LISTED } from '../index.js'
 import { primitiveOf, typeOf } from 'mycelium-avro'
 
@@ -287,7 +287,7 @@ test('executed: a request returned elsewhere handed over as execute hands one; f
   const a = await internal(ctx, 'note/get a')
   await request(ctx)
   const [p] = await principals(ctx)
-  await executed(ctx, a.name, record(`/${EXECUTE}`, returned(p.request, 'done', 'Done elsewhere.'), Number(a.name)))
+  await executed(ctx, a.name, requestRecord(`/${EXECUTE}`, returned(p.request, 'done', 'Done elsewhere.'), Number(a.name)))
   await request(ctx)
   t.is((await layer(ctx, DONE).read(a.name)).value.returned.message, 'Done elsewhere.')
   const b = await internal(ctx, 'note/get a')

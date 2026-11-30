@@ -5,6 +5,7 @@ import fs, { mkdtempSync, mkdirSync, rmSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { p2pgitBackend, writer } from 'mycelium-git'
+import { identityRecord } from 'mrepo-base-request'
 import { mrepos } from '../index.js'
 
 // An mrepo at <work>/mrepos/<folder>: its identity, the package it is
@@ -17,7 +18,7 @@ async function mrepo (work, folder, pkg, links = []) {
   const w = writer(backend)
   const at = { author: { name: 'test', email: 'test@localhost' }, time: Date.now() }
   const layers = {
-    runtime: { '/mrepo.json': { uri: folder === 'boot' ? 'local/boot' : folder } },
+    runtime: { [`/identity/${1762732800000}.json`]: identityRecord(folder === 'boot' ? 'local/boot' : folder, 1762732800000) },
     packages: { '/.layer.json': { packages: [pkg] } },
     links: Object.fromEntries(links.map((l, i) => [`/k${i}.json`, { key: `k${i}`, uri: l.uri, at: l.at, how: 'deployed' }]))
   }

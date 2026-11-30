@@ -7,17 +7,14 @@ import { tmpdir } from 'bare-os'
 import { checkStructure, checkProtocol, checkCarried, leaves, contributions } from '../index.js'
 
 function write (dir, files) { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), typeof t === 'string' ? t : JSON.stringify(t)) } }
-const KEY = '0000000000001'
-const OFFSET = 1
 const good = {
   'package.json': { name: 'p', type: 'module', main: 'main.js' },
   'main.js': '',
   'mrepo/README.md': '# mrepo/\n',
   'mrepo/main/.layer.json': { mode: 'atomic', description: 'The data.' },
-  'mrepo/runtime/service.json': { state: 'booted' },
+  'mrepo/runtime/service-state/first.json': { topic: '/runtime/service-state', key: null, offset: null, timestamp: '2026-11-30T00:00:00.000Z', headers: { valueType: 'org/p/service-state' }, value: { state: 'booted' } },
   'mrepo/packages/.layer.json': { mode: 'replicated', description: 'The packages.', packages: ['org/p'] },
   'mrepo/request/pending/default/.layer.json': { mode: 'non-atomic', description: 'Waiting.' },
-  [`mrepo/request/pending/default/${KEY}.json`]: { topic: '/request/pending/default', offset: OFFSET, value: { topic: null, offset: OFFSET, value: { protocol: 'boot', action: 'deploy', uri: '/host' } } },
   'modules/org/m/external/a/index.js': 'export function a () {}\n',
   'modules/org/m/external/a/README.md': '# a\n\nDoes a.\n\n## Signature\n\n## Arguments\n\n## Returns\n\n## Errors\n',
   'protocol.js': 'import { a } from "./modules/org/m/external/a/index.js"\nexport const protocols = { p: { package: "org/p", description: "P.", actions: { a: { uris: ["/"], args: ["x"], description: "A." } } } }\nexport const actions = { p: { a } }\n',
@@ -31,7 +28,7 @@ test('a package well formed: its structure, its protocols, what it carries: none
   try {
     write(d, good)
     t.alike(leaves(join(d, 'mrepo')), ['main', 'packages', 'request/pending/default'])
-    t.alike(contributions(join(d, 'mrepo')), ['runtime/service.json'], 'a file into a layer another package defines')
+    t.alike(contributions(join(d, 'mrepo')), ['runtime/service-state/first.json'], 'a file into a layer another package defines')
     t.alike([...checkStructure(d), ...await checkProtocol(d), ...checkCarried(d)], [])
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
@@ -46,14 +43,17 @@ test('a package that breaks each', async (t) => {
       'mrepo/main/.layer.json': { mode: 'sometimes' },
       'mrepo/main/README.md': '# no\n',
       'mrepo/packages/.layer.json': { mode: 'replicated', description: 'The packages.', packages: ['nameonly'] },
-      [`mrepo/request/pending/default/${KEY}.json`]: { topic: '/elsewhere', offset: 2, value: { offset: OFFSET, value: { protocol: 'boot' } } },
+      'mrepo/runtime/service-state/first.json': { topic: '/runtime/service-state', offset: 1795312345678, headers: {}, value: { state: 'booted' } },
+      'mrepo/runtime/service-state/notes.txt': 'x',
+      'mrepo/runtime/identity/first.json': { topic: '/runtime/identity', offset: null, headers: { valueType: 'org/p/identity' }, value: { uri: 'local/p' } },
       'protocol.js': 'export const protocols = { p: { actions: { a: { description: "A." }, b: { uris: ["/"], description: "B." } } } }\nexport const actions = { p: { a () {}, c () {} } }\n',
       'modules/node_modules/x/package.json': { name: 'x', version: '2.0.0' },
       'modules/node_modules/y/package.json': { name: 'y', version: '1.0.0' },
       'modules/node_modules/z/package.json': { name: 'z', version: '1.0.0' }
     })
     const s = checkStructure(d).map(p => p.detail)
-    t.is(s.length, 8, `structure: a stray file, a mode, no description, a README in a layer, the packages list, a preloaded request's topic, offset and form\n${s.join('\n')}`)
+    t.is(s.length, 8, `structure: a stray file, a mode, no description, a README in a layer, the packages list, a laid record not one, a file not a record, an identity laid\n${s.join('\n')}`)
+    t.alike(s.filter(x => x.startsWith('mrepo/runtime/')), ['mrepo/runtime/identity: a package lays no identity (made at deploy, the mrepo\'s own unique URI)', 'mrepo/runtime/service-state/first.json: not a laid record (a JSON object: its topic a string, its offset null, its value\'s type in headers.valueType, a value)', 'mrepo/runtime/service-state/notes.txt: not a laid record (a JSON object: its topic a string, its offset null, its value\'s type in headers.valueType, a value)'], 'the runtime topics: a record laid with an offset, no value\'s type, a file no record; an identity laid: each said')
     const p = (await checkProtocol(d)).map(p => p.detail).sort()
     t.alike(p, ['p a: no uris', 'p a: the function mounted is not its method\'s (external/a/ in org/m)', 'p b: configured, no function', 'p c: a function, not configured', 'p: no description', 'p: no package'].sort(), 'protocol')
     t.alike(checkCarried(d).map(p => p.detail).sort(), ['package.json: main gone.js not there', 'x: 2.0.0 carried, 1.0.0 recorded', 'y: omitted, yet carried (1.0.0)', 'z: carried, not recorded'].sort(), 'carried')
@@ -159,31 +159,41 @@ test('the names a package lays into its layers: a URI\'s, or hidden and one of t
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
 
-test('the avro layer: laid in by the runtime package alone, a package with a list its link to the registry alone; any other package bringing it, or a file into it: said', (t) => {
+test('the avro layer: laid in by the runtime package alone, its variants, a package with a list its link to the registry alone; no package laying types; any other package bringing it, or a file into it: said', (t) => {
   const d = mkdtempSync(join(tmpdir(), 'mrepo-'))
+  const MSG = 'mrepo/avro: a package lays nothing into the avro layer (the base-package-runtime alone does, its variants; a package with a list may lay avro/registry/link.json, the link, alone)'
+  const TYPED = 'mrepo/avro/types: a package lays no types into the avro layer (nothing is preloaded: a structure fixed in code is checked at build time, any other type comes from the schema registry)'
   try {
-    const avro = { 'mrepo/avro/.layer.json': { mode: 'non-atomic', description: 'The types it uses.' }, 'mrepo/avro/types/org/p/thing.avsc': { type: 'record', name: 'org.p.thing', fields: [] } }
+    const avro = { 'mrepo/avro/.layer.json': { mode: 'non-atomic', description: 'The types and variants it uses.' }, 'mrepo/avro/variants/haicc/inbox.json': { type: 'org/p/thing' } }
     write(d, { ...good, ...avro, 'package.json': { name: 'base-package-runtime', type: 'module', main: 'main.js' }, 'mrepo/packages/.layer.json': { mode: 'replicated', description: 'The packages.', packages: ['org/base-package-runtime'] } })
-    t.alike(checkStructure(d), [], 'the runtime package: its avro layer, its essential types in it: none')
+    t.alike(checkStructure(d), [], 'the runtime package: its avro layer, its variants in it: none')
+    write(d, { 'mrepo/avro/types/org/p/thing.avsc': { type: 'record', name: 'org.p.thing', fields: [] } })
+    t.alike(checkStructure(d).map(p => p.detail), [TYPED], 'the runtime package laying types: said, nothing is preloaded')
+    rmSync(join(d, 'mrepo', 'avro', 'types'), { recursive: true, force: true })
     write(d, { 'package.json': { name: 'p', type: 'module', main: 'main.js' }, 'mrepo/packages/.layer.json': { mode: 'replicated', description: 'The packages.', packages: ['org/p'] } })
-    t.alike(checkStructure(d).map(p => p.detail), ['mrepo/avro: a package lays nothing into the avro layer (the base-package-runtime alone does, its essential types; any other type comes from the schema registry; a package with a list may lay avro/registry/link.json, the link, alone)'], 'another package bringing the layer: said')
+    t.alike(checkStructure(d).map(p => p.detail), [MSG], 'another package bringing the layer: said')
     rmSync(join(d, 'mrepo', 'avro'), { recursive: true, force: true })
     write(d, { 'mrepo/avro/registry/link.json': { uri: 'local/avro-registry' } })
-    t.absent(checkStructure(d).some(p => p.detail.startsWith('mrepo/avro:')), 'a package with a list, the link to the registry alone in it: its setup\'s, not said')
+    t.absent(checkStructure(d).some(p => p.detail.startsWith('mrepo/avro')), 'a package with a list, the link to the registry alone in it: its setup\'s, not said')
+    write(d, { 'mrepo/avro/types/org/p/thing.avsc': { type: 'record', name: 'org.p.thing', fields: [] } })
+    t.alike(checkStructure(d).map(p => p.detail), [TYPED], 'its link and types beside it: the types said, once')
+    rmSync(join(d, 'mrepo', 'avro', 'types'), { recursive: true, force: true })
     rmSync(join(d, 'mrepo', 'packages'), { recursive: true, force: true })
-    t.ok(checkStructure(d).some(p => p.detail.startsWith('mrepo/avro: a package lays nothing')), 'the link without a list: said')
+    t.ok(checkStructure(d).some(p => p.detail === MSG), 'the link without a list: said')
     write(d, { 'mrepo/packages/.layer.json': { mode: 'replicated', description: 'The packages.', packages: ['org/p'] }, 'mrepo/avro/registry/types/x.avsc': { type: 'record', name: 'org.p.x', fields: [] } })
-    t.ok(checkStructure(d).some(p => p.detail.startsWith('mrepo/avro: a package lays nothing')), 'anything beside link.json in avro/registry/: said')
+    t.ok(checkStructure(d).some(p => p.detail === MSG), 'anything beside link.json in avro/registry/: said')
     rmSync(join(d, 'mrepo', 'avro'), { recursive: true, force: true })
     // a documentation package: its mrepo/ is pages, the layer's page among them
     write(d, { 'mrepo/avro/types/org/p/thing.avsc': { type: 'record', name: 'org.p.thing', fields: [] } })
     write(d, { 'package.json': { name: 'p', type: 'module', main: 'main.js', docs: true } })
-    t.absent(checkStructure(d).some(p => p.detail.startsWith('mrepo/avro:')), 'a documentation package: its mrepo/ is pages, the layer\'s page among them: not said')
+    t.absent(checkStructure(d).some(p => p.detail.startsWith('mrepo/avro')), 'a documentation package: its mrepo/ is pages, the layer\'s page among them: not said')
   } finally { rmSync(d, { recursive: true, force: true }) }
   const c = mkdtempSync(join(tmpdir(), 'mrepo-'))
   try {
     write(c, { ...good, 'mrepo/avro/types/org/p/thing.avsc': { type: 'record', name: 'org.p.thing', fields: [] } })
-    t.ok(checkStructure(c).some(p => p.detail.startsWith('mrepo/avro: a package lays nothing into the avro layer')), 'a file into it without the layer\'s config, a contribution: said too')
+    t.ok(checkStructure(c).some(p => p.detail === TYPED), 'types laid without the layer\'s config, a contribution: said too')
+    write(c, { 'mrepo/avro/variants/haicc/inbox.json': { type: 'org/p/thing' } })
+    t.ok(checkStructure(c).some(p => p.detail === MSG), 'a variant from another package than the runtime: said')
   } finally { rmSync(c, { recursive: true, force: true }) }
 })
 

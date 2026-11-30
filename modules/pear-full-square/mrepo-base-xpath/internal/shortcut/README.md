@@ -48,7 +48,6 @@ The shortcut as a command is sent on to it:
 - `LINKS`: `links`, the layer. `linkPath(key)`: a link's record there,
   `links/<key>.json`. `linked(exec, key)`: the record, `null` when
   there is none. `NODE`: `.node.json`.
-- `IDENTITY`: `/runtime/mrepo.json`, an mrepo's own `{ uri }`.
 - `swarmOf(uri)`: the swarm of a unique URI, its first segment, `local`
   when it has none. `LOCAL`: `local`, the namespace of the mrepos in
   none.

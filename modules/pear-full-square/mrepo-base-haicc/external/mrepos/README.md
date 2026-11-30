@@ -3,7 +3,8 @@
 Lists the install's mrepos as its registry holds them, read only, selected by an xpath.
 
 The registry is the work folder's `mrepos/`: every mrepo's folder by its
-unique URI (as its identity says it: the boot mrepo's folder is
+unique URI (as its identity says it, its identity topic's latest record,
+`/runtime/identity`: the boot mrepo's folder is
 `mrepos/boot`, its unique URI `local/boot`), for the install's system
 administration. It is consulted
 here, never written; nothing is routed: what is found is used like any

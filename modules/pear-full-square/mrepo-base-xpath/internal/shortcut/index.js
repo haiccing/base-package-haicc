@@ -7,12 +7,6 @@ import { ROOT } from 'mycelium-uri'
 // The layer positions are in: where the outside stands.
 export const MAIN = 'main'
 
-// An mrepo's identity, in its runtime layer: { uri }, its unique URI, a
-// path from its namespace down: <swarm>/<peer>, a how-to's
-// <org>/<package>/howto/<name>/<mrepo> (local/<name> for what the boot
-// mrepo creates).
-export const IDENTITY = '/runtime/mrepo.json'
-
 // A position's shortcuts, in main beside the node's document, hidden (a
 // name starting with a dot is no URI's): host -> main/host/.shortcuts.json.
 // A list: each entry a source the node's data comes from, { mrepo, link }:

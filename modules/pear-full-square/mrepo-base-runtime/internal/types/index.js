@@ -1,6 +1,7 @@
-// types: what a runtime checks by: the types its own mrepo holds, in its
-// avro layer (README.md beside it).
-import { typeOf, valid, uriOf, primitiveOf } from 'mycelium-avro'
+// types: the types a runtime's own mrepo holds, in its avro layer, for what
+// its code does not know: a value whose type its data names (README.md
+// beside it).
+import { typeOf, uriOf, primitiveOf } from 'mycelium-avro'
 
 // Where an mrepo holds its types: its avro layer, a file a type at its URI.
 export const HELD = '/avro/types'
@@ -24,9 +25,9 @@ export function refers (schema) {
   return [...used].filter(n => !defined.has(n))
 }
 
-// typesOf(repo) -> { held, type(uri), valid(uri, value) }: every type the
-// mrepo holds read once, as its runtime starts; from then a check reads
-// nothing (a type never changes under its fingerprint). A type made when
+// typesOf(repo) -> { type(uri) }: every type the mrepo holds read once, as
+// its runtime starts; from then a type is had without a read (a type never
+// changes under its URI). A type made when
 // first asked, the types it names made first. What cannot be read is
 // thrown, with the file: a runtime does not start on types it cannot read.
 // log: none (reads only; whoever asks says what it did)
@@ -63,5 +64,5 @@ export async function typesOf (repo) {
     types.set(uri, t)
     return t
   }
-  return { held: [...schemas.keys()].sort(), type, valid: (uri, value) => valid(type(uri), value) }
+  return { type }
 }
