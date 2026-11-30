@@ -57,13 +57,13 @@ mrepo's own packages: `bare
   `mrepo-base-execute`'s `park` as the job's promise ends): a request
   returned, queued in memory and admitted by the next pass into
   `request/pending/default` as the mrepo's own (origin internal), under
-  the offset the job reserved, its key that offset: addressed to its
-  parent by its `reply`. The pass admits them by `mrepo-base-request`'s
+  the offset the job reserved, its key that offset: its parent's
+  continuation, by its `parent`. The pass admits them by `mrepo-base-request`'s
   `drain`, the one drain: taken off the queue only once admitted; the
   runtime woken. The runtime the one writer still. A job runs in the
   runtime's memory, and its output stays queued in memory until
-  admitted: a stop admits nothing queued, so after a restart the parent
-  stays waiting, with nothing to complete it. The waiting request timing
+  admitted: after a restart its parent waits for ever, a known issue
+  (`base-docs-hdlc`, `known-issues`). The waiting request timing
   out is the `execute` layer's housekeeping, not built.
 - What it checks by (`ctx.types`, `typesOf(repo)`): the types its own
   mrepo holds, in its `avro` layer (`/avro/types/<org>/<package>/
@@ -106,13 +106,28 @@ mrepo's own packages: `bare
   bare); `filesystem`, p2p-git's hybrid with every layer on the filesystem (the same
   folder, no Corestore: the boot mrepo); `p2p` (the default), the host's
   repository over its Corestore and disk side. The same protocols on all.
-- A pass fires the protocols in turn over their data states: on the
+- A pass fires the protocols in turn over their data states: the way
+  back (below), while the inbox is open; on the
   p2p host (and on `filesystem`) the inbox folder's new files committed, the request protocol (`mrepo-base-request`), the
   execute protocol (`mrepo-base-execute`). It runs until it is stopped: a parent's teardown
   stops its child's.
+- **The way back** (the human: "The answer of the subrequest must find
+  its way back to the mrepo inbox as a continuation request"; "a runtime
+  process to put it on the submrepo inbox, 'listening' on outbox"): for
+  each request waiting here on a subrequest sent on, its `sent` gives the
+  linked mrepo's outbox (`folder`) and the confirmation (`offset`); the
+  completed request there under it, whose `parent` is the waiting
+  request, is pushed on this mrepo's inbox, the one plane's
+  (`ctx.submit`), as any request is. The stage runs first in the pass,
+  only while the inbox is open, so a push and its admission (the intake,
+  the parent's continuation) are one pass; only for a waiting request
+  with no continuation yet in pending or on its branch: pushed once.
+  A boot hook line that sends a command on hangs the boot: a known
+  issue (`base-docs-hdlc`, `known-issues`).
 - **A pass is made when something arrives**, not on a clock. The inbox
   folder (`<dir>/haicc/inbox`) is watched, and so is the outbox folder
-  (`haicc/outbox`) of each linked mrepo a request here waits for: a file
+  (`haicc/outbox`) of each linked mrepo a request here waits for (by its
+  `sent.folder`), the listening of the way back: a file
   written there wakes a pass; so does a job's output handed over. A pass that
   moved something (a branch's head changed) is followed by the next at
   once. Nothing moving and nothing arriving: nothing is listed, but for
@@ -121,7 +136,7 @@ mrepo's own packages: `bare
   written by others, are looked at as before, every `every` (200 ms).
 - **A pass that runs on is said**: one still running after a minute is
   reported once, on stderr and in the mrepo's folder,
-  `runtime-stall.json`: the step it is at (`heads`, `post`, `intake`,
+  `runtime-stall.json`: the step it is at (`heads`, `back`, `post`, `intake`,
   `own`, `responses`, `request`, `execute`, `request again`, `checkpoint`,
   `heads again`,
   `waiting`, `failed`) and since when. Until it ends, no other pass is

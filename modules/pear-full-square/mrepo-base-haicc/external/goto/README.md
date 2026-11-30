@@ -46,8 +46,8 @@ The command that follows, its parts: `<protocol>/<action> <URI>
   that dispatches, also `no peer of the swarm by that unique URI`. One
   that is no position: a file, a value inside a document.
 - A URI that reaches a shortcut among other positions, or several: `not
-  yet`. A command goes on from one shortcut at a time: a known issue,
-  resolved when the query has its union.
+  yet`. A command goes on from one shortcut at a time, until
+  the query has its union (not built).
 - Those of the command itself. One position failing fails the request.
 
 ## Design

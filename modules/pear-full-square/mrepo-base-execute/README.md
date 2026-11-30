@@ -4,7 +4,7 @@ The mrepo execute protocol: it runs the request in `request/execute` and
 squashes its changes into their targets.
 
 An action runs on the request's own execution branches,
-`execute/<key>/<target>`, inside an execution context: it reads the targets
+`execute/<number>/<target>`, by the request's number, inside an execution context: it reads the targets
 overlaid and writes only those branches. It may commit locally as it goes. When it ends, each
 branch is squashed into its target, one commit there; a failure resets instead. The runtime,
 `mrepo-base-runtime`, runs it, with the actions the mrepo's packages offer.
@@ -16,14 +16,33 @@ branch is squashed into its target, one commit there; a failure resets instead. 
 
 ## Design
 
-- **Request branches**: a request is processed on its own,
-  `execute/<key>/<target>`. Its branch of `request/execute` holds its
+- **Request branches**: a request is processed on its own, by its
+  number (given as it was admitted), `execute/<number>/<target>`. Its branch of `request/execute` holds its
   principal, begun there by the request protocol, and only ever adds; the
   others are made as the request first writes a target. At its end each
   is squashed into its target (one commit there, the request's: what it
   did on its branch, commit by commit, stays out of the target's
   history) and removed; discarded on a failure. Its branch of
-  `request/execute`, the request's record, is merged, a plain merge.
+  `request/execute`, the request's record under its name, is merged, a
+  plain merge.
+- **How execute continues the parent** (the human: "The processing
+  logic within execute must know how to continue when completed
+  subrequests reactivate the processing - the design must accommodate
+  that"): one rule, declared by the action when it sends a subrequest,
+  `processing.waiting.resume`. The subrequest's answer comes back as the
+  parent's continuation (a completed request whose `parent` is this
+  mrepo and the parent's number), added to the parent's branch by the
+  request protocol; execute takes the parent up when its continuation is
+  on its branch (`principals`: the parent by its number, its
+  continuation by `parent.number`), nothing else:
+  - **`resume: false`** (a command passed on): the parent is returned
+    with the child's answer as its own; its action does not run again.
+  - **`resume: true`** (an action that goes on with the answer, a job's):
+    the parent's action is executed again on its branch, its `main` pair
+    as it left it, handed what came back (`exec.resumed`), and continues
+    from there.
+  One subrequest a request at a time: resumed, neither a wait nor a
+  command sent on again.
 - **What an action answers**: `fn(exec, form)` gives what it says
   happened, natural language (the outcome first, a fact a line, names
   exact): a text, or `{ message, attachments }` where data is its
@@ -50,33 +69,36 @@ branch is squashed into its target, one commit there; a failure resets instead. 
   throws: failed), a request returned, is handed to the runtime as its
   promise ends (`ctx.respond(returned, key)`), which queues it in
   `request/pending/default` under the offset `park` reserved (its key
-  that offset), addressed to the parent by its `reply`
-  (`/<uri>/execute/<key>`); no folder. What it waits for:
-  `{ at, offset, resume }`. The request protocol adds it to the
-  parent's branch as it adds a linked mrepo's answer, and the action is
-  executed again with it: `exec.resumed`, `{ status, message,
+  that offset), its `parent` the parked request (`{ mrepo, number }`).
+  It waits `{ resume: true }`. The request protocol adds it to the
+  parent's branch, its continuation, as it adds a linked mrepo's answer,
+  and the action is executed again with it: `exec.resumed`, `{ status, message,
   attachments }`, its attachments as values; both go to `request/done`.
   Without `ctx.respond` (no runtime) the request fails, saying so. One
   wait a request. A job runs in the runtime's memory, and its output
   stays queued in memory until it is admitted (the runtime's pass,
-  `mrepo-base-request`'s `drain`). A stop admits nothing queued: after
-  a restart the parent stays waiting, with nothing to complete it. The
+  `mrepo-base-request`'s `drain`). After a restart its parent waits
+  for ever: a known issue (`base-docs-hdlc`, `known-issues`). The
   waiting request timing out is the `execute` layer's housekeeping, not
   built.
 - **A command sent on** (`exec.forward(to, command)`, `lib/remote.js`): an
   action that finds its position a shortcut sends the command that follows
-  to the mrepo linked there, a request of its own dropped into its inbox
+  to the mrepo linked there, a subrequest dropped into its inbox
   folder (`haicc/inbox`): its line the command, the flags in force that hold down a
-  chain written into it; its answer for this request's branch (`reply`),
-  its `origin` this request's offset. Nothing of the request is executed
-  here; its processing ends: what it waits for is said on it
-  (`processing.waiting`). A request branch not being processed has a
-  waiting principal. Once the request protocol has added the other
-  mrepo's answer to the branch, the principal is returned with it here:
-  what was returned there its own. What happened to it there is not
-  copied: the request it became is linked (`processing.sent`: the
-  position, the mrepo's unique URI, its offset there), found in that
-  mrepo's `request/done`.
+  chain written into it; its `parent` this request (`{ mrepo, number }`);
+  its `reply` the linked mrepo's own outbox (`/<linked mrepo>/haicc/outbox`),
+  where its answer is. Nothing of the request is executed here; its
+  processing ends: it waits, `{ resume: false }` (`processing.waiting`),
+  a command sent on always passing the answer back; where its subrequest
+  went and the confirmation it is found by are said on it (`sent`: the
+  position, the mrepo's unique URI, its folder, its offset there). A
+  request branch not being processed has a waiting principal. The
+  child's completed request comes back through this mrepo's inbox (the
+  runtime's way back), its continuation, added to the branch by the
+  request protocol; the principal is then returned with it here: what
+  was returned there its own. What happened to it there is not copied:
+  the request it became is linked (`sent`), found in that mrepo's
+  `request/done`.
 - **A continuation** (`exec.continuation(script, at)`): an action
   answers, beside what it says, with a script for who asked to go on with
   (`processing.continuation`):
@@ -102,7 +124,7 @@ branches made from their targets (`execute/main`, `execute/runtime`,
 `execute/request/execute`), its action run inside the execution context
 (read-only to it: the targets read overlaid, the execution branches written,
 the runtime's context read through `exec.runtime`; the request's id,
-`exec.id`, its record's offset, its name in `request/done` once done), the
+`exec.id`, its name, its record's offset, its name in `request/done` once done), the
 request returned,
 each branch squashed into its own target. `executed(ctx, name, record)`
 hands over a request returned elsewhere the same way (the boot's own request).
@@ -115,7 +137,7 @@ mrepo's root (`runtime/service.json`) or slash-led, the same.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): a request executed: its branches and their squash, returned done or failed, what it changed and its metrics, its log; refused as it executes; a command run in it; sent on and returned with the answer; a job waited for; `executed`, `failed`; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): a request executed: its branches and their squash, returned done or failed, what it changed and its metrics, its log; refused as it executes; a command run in it; sent on and returned with the answer back through the inbox; a job waited for; one subrequest a request at a time; `executed`, `failed`; each test by its name in [test/](test/).
 
 ## The context
 
@@ -152,8 +174,9 @@ not said in a line beside it.
 - **`changed`**: what it changed, a target each: the paths added,
   changed and removed, from the two trees; the first hundred of a target
   (`LISTED`), beyond them said in its log (`request.changed`).
-- **`waiting`**, **`sent`**: what it waits for, sent on or parked; the
-  request it became where it was sent on, a link.
+- **`waiting`**: whether it waits for its subrequest's answer, and how
+  it continues with it (`{ resume }`); the request's own **`sent`**
+  (beside `processing`): where its subrequest went, a link.
 - **`log`**: its entries, a line each (`time`, `level`, `event`,
   `line`). How much is kept is the request's flag,
   `log=info|verbose|debug`; `info` without it. An error and a warning

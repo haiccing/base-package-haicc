@@ -9,7 +9,7 @@
 //      branches, and reads the runtime's context through it (exec.runtime:
 //      the repository's name, its branches, its protocols, read access),
 //      never its writer
-//   2. its execution branches its own, by its key: execute/<key>/<target>,
+//   2. its execution branches its own, by its number: execute/<number>/<target>,
 //      each made from its target's head as the request first writes there
 //      (main, runtime, help, protocols: those the mrepo has)
 //   3. each execution branch squashed into its own target (one commit
@@ -18,7 +18,7 @@
 //      removed, nothing squashed)
 //   4. the request returned: done, with what its action says and its
 //      attachments, or failed, with what stopped it; written in its record
-//      through execute/<key>/request/execute, merged into request/execute
+//      through execute/<number>/request/execute, merged into request/execute
 //      (the request protocol moves it to done, then starts the next
 //      pending)
 // An action: fn(exec, form) -> what it says happened, natural language (the
@@ -38,19 +38,30 @@
 // repository may merge it first: found done then.
 // failed(ctx, why): a runtime's pass that failed, said in the request
 // executing (returned failed); the names returned ([]: none was executing).
-// A request is processed on its own branch of request/execute (begun there
-// by the request protocol, straight from pending), which only ever adds: its
-// principal, what it waits for, a child's answer, its completion; merged
-// into request/execute then, and removed.
+// A request is processed on its own branch of request/execute, by its number
+// (begun there by the request protocol, straight from pending), which only
+// ever adds: its principal, what it waits for, its continuation, its
+// completion; merged into request/execute then, and removed.
 // A command sent on (lib/remote.js): an action that finds its position a
 // shortcut sends the command that follows to the mrepo linked there
-// (exec.forward). The request's processing ends there: what it waits for is
-// said on it (processing.waiting); a request branch not being processed has
-// a waiting principal. The request protocol adds the child's answer to the
-// branch; the principal is then returned with it here: what was returned
-// there its own. What happened to it there is not copied: the request it
-// became is linked (processing.sent: the mrepo, its offset there), found
-// in that mrepo's request/done.
+// (exec.forward), a subrequest carrying its parent. The request's processing
+// ends there: it waits (processing.waiting), a request branch not being
+// processed has a waiting principal; where its subrequest went and the
+// confirmation it is found by are said on it (sent: the mrepo, its folder,
+// its offset there). Its answer comes back through the inbox, the parent's
+// continuation, added to the branch by the request protocol; execute then
+// takes the parent up, by the one rule its action declared
+// (processing.waiting.resume):
+//   resume false   (a command passed on) the parent returned with the
+//                  child's answer as its own; its action not run again.
+//                  What happened to it there is not copied: the request it
+//                  became is linked (sent), found in that mrepo's
+//                  request/done
+//   resume true    (an action that goes on with the answer: a job's,
+//                  lib/wait.js) its action executed again on its branch,
+//                  its main pair as it left it, handed what came back
+//                  (exec.resumed)
+// One subrequest a request at a time.
 // A command executed here (exec.run): understood, checked as this request
 // is, its action run in this same execution. Its URI is read as written
 // where it stands: at main, or at the position a haicc command went to.
@@ -65,8 +76,8 @@
 //             selects, puts, removes, commits)
 //   changed   what it changed, a target each: the paths added, changed,
 //             removed (at most LISTED of a target; beyond: said in its log)
-//   waiting   what it waits for, sent on or parked; sent, the request it
-//             became where it was sent on, a link
+//   waiting   whether it waits, and how it continues ({ resume }); the
+//             request's sent, where its subrequest went, a link
 //   log       its entries, a line each ({ time, level, event, line }):
 //             verbose: the action's steps, debug its internals: the
 //             action's own entries (exec.log), under its protocol and
@@ -124,30 +135,32 @@ const unknown = (actions, protocol, action) => actions[protocol]
 
 const heads = async backend => Object.fromEntries(await backend.listBranches())
 
-// A request's execution branches: its own, by its key, one a target it
-// writes: execute/<key>/<target>.
-export const branchOf = (id, target) => `execute/${id}/${target}`
+// A request's execution branches: its own, by its number, one a target it
+// writes: execute/<number>/<target>.
+export const branchOf = (number, target) => `execute/${number}/${target}`
 
 // One made from its target's head; there already (a waiting request's):
 // brought up to its target. -> its name
-async function open (w, backend, id, target) {
-  const name = branchOf(id, target)
+async function open (w, backend, number, target) {
+  const name = branchOf(number, target)
   if ((await heads(backend))[name]) await w.merge(target, name, `Sync with ${target}`, { author: AUTHOR, fastForward: true })
-  else await w.createExecution(target, id)
+  else await w.createExecution(target, String(number))
   return name
 }
 
 // One removed: squashed or merged, or not (a failure's: discarded).
-async function close (backend, id, target) {
-  const name = branchOf(id, target)
+async function close (backend, number, target) {
+  const name = branchOf(number, target)
   const at = (await heads(backend))[name]
   if (at) await backend.deleteBranch(name, at)
 }
 
 // A request's record written through its own execution
-// branch of request/execute and merged back into it; the branch removed.
+// branch of request/execute (by the request's number) and merged back into
+// it, under its name; the branch removed.
 export async function executed ({ backend, writer: w }, name, record) {
-  const branch = await open(w, backend, name, EXECUTE)
+  const number = record.value.number
+  const branch = await open(w, backend, number, EXECUTE)
   const c = await w.change(branch)
   await c.put(`/${name}.json`, Buffer.from(JSON.stringify(record) + '\n'))
   await c.commit(`${name}: executed`, { author: AUTHOR })
@@ -157,7 +170,7 @@ export async function executed ({ backend, writer: w }, name, record) {
   for (let i = 0; ; i++) {
     try {
       await w.merge(branch, EXECUTE, `Merge ${name}: executed`, { author: AUTHOR })
-      await close(backend, name, EXECUTE)
+      await close(backend, number, EXECUTE)
       return
     } catch (err) {
       if (!(await heads(backend))[branch]) return
@@ -170,11 +183,11 @@ export async function executed ({ backend, writer: w }, name, record) {
 export async function failed (ctx, why) {
   const names = []
   for (const p of await principals(ctx)) {
-    if (isReturned(p.request) || p.waits) continue // done already; or waiting: not executing
+    if (isReturned(p.request) || p.waiting) continue // done already; or waiting: not executing
     const { log, entries } = logger()
     log('error', 'runtime.failed', why)
-    await executed(ctx, p.id, record(`/${EXECUTE}`, returned(logged(p.request, entries), 'failed', `Failed: the runtime's pass over it.\n${why}`), Number(p.id)))
-    names.push(p.id)
+    await executed(ctx, p.name, record(`/${EXECUTE}`, returned(logged(p.request, entries), 'failed', `Failed: the runtime's pass over it.\n${why}`), Number(p.name)))
+    names.push(p.name)
   }
   return names
 }
@@ -211,40 +224,40 @@ const runtimeView = ctx => Object.freeze({
 export async function execute (ctx, { actions = {} } = {}) {
   const { repo, backend, writer: w } = ctx
   // Each request on its own branch of request/execute, its principal the
-  // request the branch is named after.
+  // request whose number names the branch; under its name.
   for (const p of await principals(ctx)) {
-    const name = p.id
+    const name = p.name
+    const number = p.number
     const request = p.request
     const form = request.form
     const written = r => executed(ctx, name, record(`/${EXECUTE}`, r, Number(name)))
     // returned already (a pass interrupted before the merge): merged now
-    if (isReturned(request)) { await w.merge(p.branch, EXECUTE, `Merge ${name}: executed`, { author: AUTHOR }); await close(backend, name, EXECUTE); continue }
-    // A command sent on (lib/remote.js): waiting for its child's answer,
-    // it is not being processed; the answer added to its branch, the
-    // principal is returned with it. A job waited for (lib/wait.js): its
-    // result added, the request resumed: executed again with it
-    // (exec.resumed), below.
-    if (p.waits && !isReturned(p.response)) continue
+    if (isReturned(request)) { await w.merge(p.branch, EXECUTE, `Merge ${name}: executed`, { author: AUTHOR }); await close(backend, number, EXECUTE); continue }
+    // Waiting for its subrequest's answer: not being processed. Its
+    // continuation on its branch: taken up by the rule it declared
+    // (processing.waiting.resume): resume false, returned with the answer;
+    // resume true, executed again with it (exec.resumed), below.
+    if (p.waiting && !p.continuation) continue
     const was = request.processing.waiting
     // (what the job returned, as action code is handed it; what cannot be
     // read fails the request here, said: not the runtime's pass)
     let resumed = null
     if (was?.resume) {
       // catch: the job's answer not read: the request returned failed with why
-      try { resumed = handed(ctx.types ?? null, p.response.returned) } catch (err) {
+      try { resumed = handed(ctx.types ?? null, p.continuation.returned) } catch (err) {
         await written(returned({ ...request, processing: { ...request.processing, waiting: null } }, 'failed', ['Failed, nothing of it kept.', `what the job returned: ${err.message}`, ...causesOf(err).map(c => `caused by: ${c}`)].join('\n')))
         continue
       }
     }
     if (was && !resumed) {
-      const r = p.response
+      const r = p.continuation
       // What was returned there is this request's answer. What happened
       // to it there is that request's own, in that mrepo's request/done:
-      // linked (processing.sent), not copied. Its continuation comes back
-      // with the answer (whoever asked goes on with it), its position
-      // seen from here: behind the position the command was sent on at.
+      // linked (sent), not copied. Its continuation comes back with the
+      // answer (whoever asked goes on with it), its position seen from
+      // here: behind the position the command was sent on at (sent.at).
       const c = r.processing?.continuation
-      await written({ ...request, processing: { ...request.processing, waiting: null, continuation: c ? { ...c, at: from(was.at, c.at) } : null }, returned: r.returned })
+      await written({ ...request, processing: { ...request.processing, waiting: null, continuation: c ? { ...c, at: from(request.sent.at, c.at) } : null }, returned: r.returned })
       continue
     }
     const present = await heads(backend)
@@ -262,8 +275,8 @@ export async function execute (ctx, { actions = {} } = {}) {
     // Its execution branches, made as it first writes a target: each with
     // the head it started from.
     const made = new Map()
-    const ensure = async t => { if (!made.has(t)) { const b = await timed('branch', `Its execution branch of ${t} made.`, () => open(w, backend, name, t)); made.set(t, (await heads(backend))[b]) } }
-    const snapshot = async () => { const h = await heads(backend); return new Map([...made.keys()].map(t => [t, h[branchOf(name, t)]])) }
+    const ensure = async t => { if (!made.has(t)) { const b = await timed('branch', `Its execution branch of ${t} made.`, () => open(w, backend, number, t)); made.set(t, (await heads(backend))[b]) } }
+    const snapshot = async () => { const h = await heads(backend); return new Map([...made.keys()].map(t => [t, h[branchOf(number, t)]])) }
     const edits = new Map()
     const targetOf = uri => {
       const [, first] = uri.split('/')
@@ -318,7 +331,7 @@ export async function execute (ctx, { actions = {} } = {}) {
       for (const [t, list] of edits) {
         await ensure(t)
         await timed('commit', `${list.length} ${list.length === 1 ? 'write' : 'writes'} committed on its branch of ${t}.`, async () => {
-          const c = await w.change(branchOf(name, t))
+          const c = await w.change(branchOf(number, t))
           for (const [op, path, bytes] of list) op === 'put' ? await c.put(path, bytes) : c.remove(path)
           await c.commit(what, { author: AUTHOR })
         })
@@ -332,7 +345,7 @@ export async function execute (ctx, { actions = {} } = {}) {
       edits.clear()
       const now = await heads(backend)
       for (const [t, from] of made) {
-        const b = branchOf(name, t)
+        const b = branchOf(number, t)
         const at = to.get(t) ?? from
         if (now[b] !== at) await backend.updateBranch(b, at, now[b])
       }
@@ -341,12 +354,12 @@ export async function execute (ctx, { actions = {} } = {}) {
     // The heads before each local commit: what a rollback goes back to.
     const commits = []
     const exec = Object.freeze({
-      // the request's id: its record's key, request/done/<id>.json once done
+      // the request's id: its name, request/done/<id>.json once done
       id: name,
       runtime: runtimeView(ctx),
       // A URI as the execution sees it: /main/x read from its execution
-      // branch of main, once it has one.
-      path: given => { const uri = abs(given); return made.has(targetOf(uri)) ? `/execute/${name}${uri}` : uri },
+      // branch of main (by the request's number), once it has one.
+      path: given => { const uri = abs(given); return made.has(targetOf(uri)) ? `/execute/${number}${uri}` : uri },
       select: uri => { counted.selects++; return repo.select(exec.path(uri)) },
       read: uri => { counted.reads++; return repo.read(exec.path(uri)) },
       // A file that may not be there: null when nothing is at the URI;
@@ -412,6 +425,7 @@ export async function execute (ctx, { actions = {} } = {}) {
       },
       forward: (to, command) => {
         if (forwarded || waited) throw new Error('sent on already')
+        if (resumed) throw new Error('resumed already: no second subrequest')
         forwarded = { to, command }
         return null
       },
@@ -476,13 +490,14 @@ export async function execute (ctx, { actions = {} } = {}) {
     // processed any more. What it logged so far stays with it.
     if (waited || forwarded) {
       await rollbackAll()
-      for (const t of made.keys()) await close(backend, name, t)
+      for (const t of made.keys()) await close(backend, number, t)
       try {
-        const waiting = waited ? park(ctx, name, request, waited) : pass(ctx, name, request, forwarded.to, forwarded.command, flags)
-        // (sent on: the request it became, linked: its mrepo and its offset there)
-        const sent = forwarded ? { at: forwarded.to.at, mrepo: forwarded.to.mrepo, offset: waiting.offset } : null
-        const c = await w.change(await open(w, backend, name, EXECUTE))
-        await c.put(`/${name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, { ...logged(request, entries), processing: { ...logged(request, entries).processing, waiting, sent } }, Number(name))) + '\n'))
+        // (sent on: where its subrequest went, its confirmation there, a
+        // link; the answer passed back, resume false. A job's: resumed)
+        const sent = forwarded ? pass(ctx, name, request, forwarded.to, forwarded.command, flags) : request.sent
+        const waiting = waited ? park(ctx, name, request, waited) : { resume: false }
+        const c = await w.change(await open(w, backend, number, EXECUTE))
+        await c.put(`/${name}.json`, Buffer.from(JSON.stringify(record(`/${EXECUTE}`, { ...logged(request, entries), sent, processing: { ...logged(request, entries).processing, waiting } }, Number(name))) + '\n'))
         await c.commit(waited ? `${name}: waiting for a job` : `${name}: sent on to ${forwarded.to.at}, waiting`, { author: AUTHOR })
       } catch (err) {
         write('error', 'request.failed', `${err.message}.`)
@@ -497,7 +512,7 @@ export async function execute (ctx, { actions = {} } = {}) {
     if (result.ok) {
       const now = await heads(backend)
       for (const [t, from] of made) {
-        const head = now[branchOf(name, t)]
+        const head = now[branchOf(number, t)]
         if (head === from) continue
         // what the request changed there
         const all = await changes(backend, from, head)
@@ -506,10 +521,10 @@ export async function execute (ctx, { actions = {} } = {}) {
         // (the same in the end, written and undone: nothing to say, and the squash makes no commit)
         if (all.length) changed.push({ target: t, added: of('added'), changed: of('changed'), removed: of('removed') })
         if (all.length > LISTED) write('info', 'request.changed', `${all.length} paths changed in ${t}: the first ${LISTED} listed.`)
-        await timed('squash', `Its branch of ${t} squashed into it.`, () => w.squash(branchOf(name, t), t, message, { author: AUTHOR }))
+        await timed('squash', `Its branch of ${t} squashed into it.`, () => w.squash(branchOf(number, t), t, message, { author: AUTHOR }))
       }
     }
-    for (const t of made.keys()) await timed('removed', `Its branch of ${t} removed.`, () => close(backend, name, t))
+    for (const t of made.keys()) await timed('removed', `Its branch of ${t} removed.`, () => close(backend, number, t))
     // The request returned, in its record, through its own execution branch.
     const done = measured({ ...logged(request, entries), processing: { ...logged(request, entries).processing, changed, waiting: null, continuation: continued } }, { ms: Date.now() - began, ...counted })
     await written(result.ok ? returned(done, 'done', result.message, result.attachments) : returned(done, 'failed', result.message))

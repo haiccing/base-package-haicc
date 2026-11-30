@@ -62,6 +62,11 @@ const actions = {
       if (exec.resumed) return `The job attached: ${exec.resumed.attachments[0].value}`
       return exec.wait(async () => ({ message: 'Counted.', attachments: [{ name: 'the count', type: 'avro/long', value: 3 }] }))
     },
+    // a job waited for, then a command sent on: one subrequest a request at a time
+    twice: async (exec, { args }) => {
+      if (exec.resumed) return exec.forward({ at: 'y', mrepo: 'local/y', folder: 'mrepos/y', dir: join(exec.runtime.dir, 'mrepos', 'y') }, args)
+      return exec.wait(async () => 'Waited.')
+    },
     // a job waited for, then said
     later: async (exec, { args: [how] }) => {
       if (exec.resumed) return exec.resumed.status === 'failed' ? `The job failed: ${exec.resumed.message}` : `The job ended. ${exec.resumed.message}`
@@ -129,7 +134,7 @@ test('failed: what stopped it said, its causes; nothing of it kept; an action th
   t.alike([r.processing.changed, r.processing.metrics.puts], [[], 1], 'nothing changed; its metrics still its own')
   t.alike((await own(ctx, 'note/quiet .')).returned.message, 'Failed, nothing of it kept.\nnothing said: note/quiet answers with what happened, in words', 'an action says what happened')
   t.alike((await own(ctx, 'note/old .')).returned.message, 'Failed, nothing of it kept.\nnot a log entry: note.old.old (what happened, said: a line)', 'a log entry is a line')
-  t.alike((await own(ctx, 'note/nope .')).returned.message, 'Refused, nothing run.\nno action: note nope (attach, both, break, carry, garbled, get, job, later, many, noted, notedLater, old, passes, put, quiet, reads, relay, spoil, there)', 'an action there is none of: refused')
+  t.alike((await own(ctx, 'note/nope .')).returned.message, 'Refused, nothing run.\nno action: note nope (attach, both, break, carry, garbled, get, job, later, many, noted, notedLater, old, passes, put, quiet, reads, relay, spoil, there, twice)', 'an action there is none of: refused')
 })
 
 test('from the inbox: refused as it executes while its protocol is not active; active: run, sent back', async (t) => {
@@ -156,48 +161,55 @@ test('a command run in the execution: its answer its own, the flags in force wit
   t.alike(bad.returned.message, 'Failed, nothing of it kept.\nnot run: no flag: nope (container, feedback, help, layer, log, physical)', 'what its flags keep from being run: said, as at the door')
 })
 
-test('sent on: the command in a request of its own, the flags in force in its line; the principal waiting; returned with the answer, the request it became linked', async (t) => {
+test('sent on: the command in a subrequest carrying its parent, the flags in force in its line; the principal waiting, resume false; its continuation back through the inbox: returned with the answer, the request it became linked', async (t) => {
   const ctx = await mrepo(t)
   const y = join(ctx.dir, 'mrepos', 'y')
   mkdirSync(join(y, 'haicc', 'inbox'), { recursive: true })
-  const { name } = await internal(ctx, 'note/there . --flags log=debug -- note/get a')
+  const { name, number } = await internal(ctx, 'note/there . --flags log=debug -- note/get a')
   await pass(ctx)
   const [p] = await principals(ctx)
   const [there] = inboxOf(y).list()
-  t.alike([p.request.processing.waiting, p.request.processing.sent], [{ at: 'y', folder: 'mrepos/y', offset: there, resume: false }, { at: 'y', mrepo: 'local/y', offset: there }], 'what it waits for, said on it; the request it became, linked')
+  t.alike([p.number, p.request.processing.waiting, p.request.sent], [number, { resume: false }, { at: 'y', mrepo: 'local/y', folder: 'mrepos/y', offset: there }], 'how it continues, said on it; where its subrequest went, its confirmation there')
   const sent = inboxOf(y).read(there)
-  t.alike([sent.topic, sent.value.command, sent.value.from, sent.value.to, sent.value.reply, sent.value.origin], ['/haicc/inbox', 'note/get a --flags log=debug --', 'local/x', 'local/y', `/local/x/execute/${name}`, Number(name)], 'asked of the linked mrepo: its line, the flags that hold down a chain written into it; its answer for this request\'s branch')
-  t.alike(Object.keys(await heads(ctx)).filter(b => b.startsWith('execute/')), [branchOf(name, EXECUTE)], 'only its request branch left: nothing of it executed here')
-  // the linked mrepo's part, stood in for: the request returned, in its outbox
-  const answer = { ...returned(sent.value, 'done', 'Read a.txt.', [{ name: 'the document', type: 'haiccing/base-package-note/text', content: 'CmhlbGxv' }]), processing: { ...sent.value.processing, log: [{ time: '2026-11-26T10:00:00.000Z', level: 'debug', event: 'note.get.bytes', line: 'Its text: hello.' }], metrics: { ms: 3, reads: 1, selects: 0, puts: 0, removes: 0, commits: 0 }, path: ['z'], continuation: { at: 'z', script: 'true\n' } } }
-  outboxOf(y).put(there, record(OUTBOX, answer, there))
+  t.alike([sent.topic, sent.value.command, sent.value.from, sent.value.to, sent.value.reply, sent.value.parent], ['/haicc/inbox', 'note/get a --flags log=debug --', 'local/x', 'local/y', '/local/y/haicc/outbox', { mrepo: 'local/x', number }], 'asked of the linked mrepo: its line, the flags that hold down a chain written into it; its parent this request; its answer to that mrepo\'s own outbox')
+  t.alike(Object.keys(await heads(ctx)).filter(b => b.startsWith('execute/')), [branchOf(number, EXECUTE)], 'only its request branch left, by its number: nothing of it executed here')
+  // the linked mrepo's part, stood in for: the request returned (its number there its own)
+  const answer = { ...returned({ ...sent.value, number: 1 }, 'done', 'Read a.txt.', [{ name: 'the document', type: 'haiccing/base-package-note/text', content: 'CmhlbGxv' }]), processing: { ...sent.value.processing, log: [{ time: '2026-11-26T10:00:00.000Z', level: 'debug', event: 'note.get.bytes', line: 'Its text: hello.' }], metrics: { ms: 3, reads: 1, selects: 0, puts: 0, removes: 0, commits: 0 }, continuation: { at: 'z', script: 'true\n' } } }
+  // the runtime's part, stood in for: picked up from the linked outbox, pushed on this inbox
+  const back = drop(ctx.dir, answer)
   await pass(ctx)
   await pass(ctx)
   const r = (await layer(ctx, DONE).read(name)).value
   t.alike(r.returned, answer.returned, 'what was returned there: its own, what it attached carried as it is, its type not held here')
-  t.alike([r.processing.waiting, r.processing.sent, r.processing.continuation], [null, { at: 'y', mrepo: 'local/y', offset: there }, { at: 'y/z', script: 'true\n' }], 'waiting for nothing; the request it became linked: its mrepo, its offset there; its continuation seen from here')
+  t.alike([r.processing.waiting, r.sent, r.processing.continuation], [null, { at: 'y', mrepo: 'local/y', folder: 'mrepos/y', offset: there }, { at: 'y/z', script: 'true\n' }], 'waiting for nothing; the request it became linked: its mrepo, its offset there; its continuation seen from here')
   t.alike([r.processing.log, r.processing.metrics], [[], null], 'what happened to it there is that request\'s own, in that mrepo\'s request/done: not copied')
+  t.alike([(await layer(ctx, DONE).read(nameOf(back))).value.returned.message, outboxOf(ctx.dir).has(back)], ['Read a.txt.', false], 'its continuation in done beside it, not sent back')
 })
 
 test('a job waited for: the request parked, the runtime free; its output queued under its parent, no folder; resumed with what the job returned', async (t) => {
   const ctx = await mrepo(t)
   for (const [how, said, output] of [['well', 'The job ended. Three files copied.', 'done'], ['badly', 'The job failed: it broke', 'failed']]) {
-    const { name } = await internal(ctx, `note/later . ${how}`)
+    const { name, number } = await internal(ctx, `note/later . ${how}`)
     await pass(ctx)
     const [p] = await principals(ctx)
-    const { waiting } = p.request.processing
-    t.alike([waiting.at, 'folder' in waiting, waiting.resume, typeof waiting.offset], ['.', false, true, 'number'], `${how}: parked, what it waits for said on it: an offset, no folder`)
+    t.alike([p.request.processing.waiting, p.request.sent], [{ resume: true }, null], `${how}: parked, how it continues said on it: resumed`)
     await new Promise(resolve => setTimeout(resolve, 50))
-    t.alike(ctx.responses.map(x => [x.key, x.returned.reply, x.returned.returned.status]), [[String(waiting.offset), `/local/x/execute/${name}`, output]], `${how}: its output handed to the runtime as its promise ended, addressed to the parent, under the offset reserved`)
+    const offset = Number(ctx.responses[0]?.key)
+    t.alike(ctx.responses.map(x => [x.returned.parent, x.returned.reply, x.returned.returned.status]), [[{ mrepo: 'local/x', number }, `/local/x/execute/${name}`, output]], `${how}: its output handed to the runtime as its promise ended, its parent this request, under the offset reserved`)
     await pass(ctx)
     t.alike(ctx.responses, [], `${how}: taken off the queue once admitted`)
     await pass(ctx)
     const r = (await layer(ctx, DONE).read(name)).value
     t.alike([r.returned.status, r.returned.message, r.processing.waiting], ['done', said, null], `${how}: its action run again with what the job returned`)
-    const sub = await layer(ctx, DONE).read(nameOf(waiting.offset))
-    t.alike([sub.key, sub.value.returned.status], [String(waiting.offset), output], `${how}: the subrequest's output in done too, under its own offset`)
+    const sub = await layer(ctx, DONE).read(nameOf(offset))
+    t.alike([sub.key, sub.value.returned.status], [String(offset), output], `${how}: the subrequest's output in done too, under its own offset`)
   }
   t.absent(existsSync(join(ctx.dir, 'waiting')), 'no waiting box')
+  const twice = await internal(ctx, 'note/twice . note/get a')
+  await pass(ctx)
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await pass(ctx); await pass(ctx)
+  t.alike((await layer(ctx, DONE).read(twice.name)).value.returned.message, 'Failed, nothing of it kept.\nresumed already: no second subrequest', 'resumed, a second subrequest: refused, one a request at a time')
   // no runtime to hand its output to: the request fails, saying so
   delete ctx.respond
   const { name } = await internal(ctx, 'note/later . well')

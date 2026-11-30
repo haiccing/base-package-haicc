@@ -21,7 +21,9 @@
 //                           line: { op: 'status' }, { op: 'stop' }); the
 //                           protocols fired in turn, a pass, when something
 //                           arrives (the inbox folder and the outbox folders
-//                           of linked mrepos a request waits for, watched),
+//                           of linked mrepos a request waits for, watched:
+//                           a subrequest's answer there picked up and pushed
+//                           on its inbox, the way back),
 //                           at once after a pass that moved something, and
 //                           after a slow look (idle), over their
 //                           data states: on the p2p host the inbox folder's
@@ -57,7 +59,7 @@ import { openStore } from 'p2p-store'
 import { mrepos } from 'p2p-mrepo'
 import { openRepo, writer } from 'mycelium-git'
 import { nativeBackend, p2pgitBackend } from 'mycelium-git'
-import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, layer, internal, drain, hookOf, parse, runLines, DONE, nameOf, tick, drop, record, checkpoint } from 'mrepo-base-request'
+import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, continues, layer, internal, drain, hookOf, parse, runLines, PENDING, DONE, nameOf, tick, drop, record, checkpoint } from 'mrepo-base-request'
 import { execute, failed, XPATH_LOG } from 'mrepo-base-execute'
 import { IDENTITY } from 'mrepo-base-xpath'
 export { run as runtimeRun } from './external/run/index.js'
@@ -351,6 +353,27 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   let booting = false
   // (passes since the xpath layer's log was last committed)
   let sinceCheckpoint = 0
+  // The way back: for each parent waiting here on a subrequest sent on (its
+  // sent: the linked mrepo's folder, the confirmation), the linked mrepo's
+  // outbox looked at by the confirmation; the completed request there whose
+  // parent is that parent pushed on this mrepo's inbox (the one plane,
+  // PLANE), as any request is (ctx.submit); the intake admits it as the
+  // parent's continuation. Pushed once: not for a parent with its
+  // continuation in pending or on its branch already.
+  const back = async () => {
+    const waiting = (await principals(ctx)).filter(p => p.waiting && !p.continuation && p.request.sent?.folder)
+    if (!waiting.length) return
+    const pending = layer(ctx, PENDING)
+    const queued = []
+    for (const n of await pending.list()) { const r = await pending.read(n); if (continues(ctx, r.value)) queued.push(r.value.parent.number) }
+    for (const p of waiting) {
+      const { folder, offset } = p.request.sent
+      const out = outboxOf(join(here, folder))
+      if (queued.includes(p.number) || !out.has(offset)) continue
+      const child = out.read(offset).value
+      if (continues(ctx, child, p.number)) await ctx.submit(child)
+    }
+  }
   async function pass () {
     timer = null
     due = Infinity
@@ -362,6 +385,10 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
     try {
       stage = 'heads'
       const before = await heads()
+      // the way back, while the intake is open: before the inbox is
+      // committed and taken in, so a push and its admission are one pass
+      stage = 'back'
+      if (ctx.intake) await back()
       stage = 'post'
       if (repo.storage !== 'git') await post(ctx)
       stage = 'intake'
@@ -412,10 +439,11 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
       if ((await heads()) !== before || !ctx.intake) next = ctx.intake ? 0 : Math.min(every, 20)
       else if (inbox) {
         // nothing moved: wait for what arrives: the inbox, and the answers
-        // the requests waiting here wait for in a linked mrepo's outbox (a
-        // job's output is handed over, ctx.respond: no folder)
+        // the requests waiting here wait for in a linked mrepo's outbox (by
+        // their sent: its folder; a job's output is handed over,
+        // ctx.respond: no folder): the listening of the way back
         stage = 'waiting'
-        const waiting = dir ? (await principals(ctx)).filter(p => p.waits && !p.response && p.request.processing?.waiting?.folder).map(p => outboxOf(join(dir, p.request.processing.waiting.folder)).folder) : []
+        const waiting = dir ? (await principals(ctx)).filter(p => p.waiting && !p.continuation && p.request.sent?.folder).map(p => outboxOf(join(dir, p.request.sent.folder)).folder) : []
         const { all, added } = watch([inbox, ...new Set(waiting)])
         next = added ? 0 : all ? idle : every
       }
