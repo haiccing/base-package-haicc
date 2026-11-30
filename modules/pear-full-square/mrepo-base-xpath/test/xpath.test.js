@@ -1,7 +1,7 @@
 // A URI resolved on a context written here: its files by path, read as a
 // repository's tree would be.
 import test from 'brittle'
-import { query as result, NODE, shortcutOf, shortcutsAt, linkOf, linked, linkPath, swarmOf, namespaceOf, uriOf, SHORTCUTS, LINKS, MAIN } from '../index.js'
+import { query as result, NODE, shortcutOf, shortcutsAt, linkOf, linked, links, relink, swarmOf, namespaceOf, uriOf, SHORTCUTS, LINKS, LINK_INDEX_TYPE, MAIN } from '../index.js'
 
 // (an execution context standing in: the tree, a node its path here; a
 // file that may not be there; the log, kept; a step run as it is)
@@ -16,6 +16,9 @@ function context (files, dir = '/work/mrepos/boot') {
     children: async n => { asked.children++; return n.type === 'blob' ? null : [...new Set(Object.keys(files).filter(f => f.startsWith(n.p + '/')).map(f => f.slice(n.p.length + 1).split('/')[0]))].sort().map(name => [name, { type: kind(`${n.p}/${name}`), p: `${n.p}/${name}` }]) },
     bytes: async n => { asked.bytes.push(n.p); return Buffer.from(typeof files[n.p] === 'string' ? files[n.p] : JSON.stringify(files[n.p])) },
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null),
+    // (a topic's records, as an execution selects and reads them: a path from the root)
+    select: async u => { const d = u.slice(1, -2); return Object.keys(files).filter(f => f.startsWith(d + '/') && !f.slice(d.length + 1).includes('/')).map(f => ['/' + f]) },
+    read: async p => Buffer.from(JSON.stringify(files[p.slice(1)])),
     log: function (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line }) },
     step: async function (event, line, fn, level = 'verbose') { const r = await fn(); const said = typeof line === 'function' ? line(r) : line; if (typeof said !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line: said }); return r }
   }
@@ -34,7 +37,8 @@ const files = () => ({
   'main/swarms/notes/readme': 'a text',
   'main/host/.node.json': {},
   'main/host/.shortcuts.json': [{ mrepo: 'local/host', link: 'k-host' }, { mrepo: 'swarm-2/peer-9' }],
-  'links/k-host.json': { key: 'k-host', uri: 'local/host', at: 'host', how: 'deployed', folder: '../local/host', package: 'haiccing/x' },
+  'links/1795312345600.json': { topic: '/links', key: null, offset: 1795312345600, timestamp: '2026-11-30T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }] } },
+  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, timestamp: '2026-11-30T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry', key: 'k-registry' }, { mount: 'main/host', key: 'k-host', uri: 'local/host', at: 'host', how: 'deployed', folder: '../local/host', package: 'haiccing/x' }] } },
   'main/records/.node.json': {},
   'main/records/local/.node.json': {},
   'main/records/local/host/.node.json': { key: 'k-host', uri: 'local/host', at: 'host', how: 'deployed', folder: '../local/host', package: 'haiccing/x' },
@@ -93,10 +97,20 @@ test('query: a shortcut: found as one, and where the URI stops', async (t) => {
   t.alike((await query(exec, ['main', 'empty'])).found.map(f => f.shortcut), [undefined], 'a list with no source: an ordinary node')
   t.is((await query({ ...exec, runtime: undefined }, ['main', 'host'])).found[0].shortcut.dir, null, 'no folder in the context: none')
   t.alike(await linkOf(exec, 'swarms/x', { mrepo: 'swarm-1/x' }), { at: 'swarms/x', mrepo: 'swarm-1/x', folder: null, dir: null }, 'a shortcut without a link here: where it leads is not known')
-  t.alike([(await linked(exec, 'k-host'))?.uri, await linked(exec, 'none'), await linked(exec, undefined)], ['local/host', null, null], 'linked: a link\'s record in the links layer, by its key; none: null')
-  t.alike((await query(exec, ['links', "*[uri='local/host']/at"])).found.map(f => f.value), ['host'], 'the links, for the mrepo\'s own lookups: by what a record says, either way')
+  t.alike([(await linked(exec, 'k-host'))?.uri, await linked(exec, 'none'), await linked(exec, undefined), await linked(exec, 'k-registry')], ['local/host', null, null, null], 'linked: a link of the index\'s latest record, by its key, main\'s only; none: null')
   t.alike((await query(exec, ['main', "records/local/*[how='deployed']"])).found.map(f => [f.at, f.kind]), [['records/local/host', 'node']], 'nodes by what their documents say, a path deep: queried as any')
   t.alike([await shortcutsAt(exec, 'host'), await shortcutsAt(exec, 'swarms'), (await shortcutsAt(exec, 'empty')).length], [[{ mrepo: 'local/host', link: 'k-host' }, { mrepo: 'swarm-2/peer-9' }], [], 0], 'shortcutsAt: the sources recorded at a position, none: []')
+})
+
+test('the links: one topic, the index, every link with its mount point; changed by an array of changes, each by its mount, the new record returned', async (t) => {
+  const exec = context(files())
+  t.is(LINKS, '/links', 'the links layer, one topic')
+  t.alike((await links(exec)).map(l => l.mount), ['avro/registry/link', 'main/host'], 'every link, from the latest record')
+  const rec = await relink(exec, [{ key: 'main/peer', value: { key: 'k-peer', uri: 'local/peer', at: 'peer' } }, { key: 'main/host', value: null }])
+  t.alike([rec.topic, rec.headers.valueType, rec.value.links.map(l => l.mount)], ['/links', LINK_INDEX_TYPE, ['avro/registry/link', 'main/peer']], 'one added at its mount, one removed by it; a record of the index type')
+  t.alike((await relink(exec, [{ key: 'main/host', value: { key: 'k-host', uri: 'local/host', at: 'host', runtime: { pid: 1 } } }])).value.links.find(l => l.mount === 'main/host').runtime, { pid: 1 }, 'one at a mount there already: replaced')
+  t.alike(await links(context({})), [], 'no index: none')
+  t.alike((await query(exec, ['links', "*/value/links[uri='local/host']/at"])).found.map(f => f.value), ['host'], 'a query in the record form, for the mrepo\'s own lookups: over the topic\'s records (every one, not only the latest: a known issue)')
 })
 
 test('query: measured: its rounds through the context\'s step; a listing asked once', async (t) => {
@@ -114,7 +128,6 @@ test('the paths: a shortcut\'s entry, a link\'s record, the unique URIs', (t) =>
   t.is(shortcutOf('host'), 'main/host/.shortcuts.json', 'in main, beside the node\'s document, hidden')
   t.is(SHORTCUTS, '.shortcuts.json')
   t.is(shortcutOf('swarms/swarm-1/peer-1'), 'main/swarms/swarm-1/peer-1/.shortcuts.json')
-  t.alike([LINKS, linkPath('k-host')], ['links', 'links/k-host.json'], 'a link\'s record: in the links layer, by the link\'s own key')
   t.is(swarmOf('local/boot'), 'local')
   t.is(swarmOf('boot'), 'local', 'no swarm: local')
   t.is(uriOf('local/boot', 'host'), 'local/host', 'what the boot mrepo creates: local/<name>')

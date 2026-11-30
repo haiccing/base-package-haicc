@@ -13,14 +13,17 @@ Checks the integrity of a package's mrepo side: its structure, its protocols, wh
   there are (`mycelium-uri`, `HIDDEN`): the hidden-name rule, enforced. And
   that a layer that streams (`haicc/inbox`, `haicc/outbox`, `request/done`)
   declares its structure in its `.layer.json`: explicit, always; one
-  that declares none is a folder. And that the `avro` layer is laid in
-  by the runtime package alone, its variants (`avro/variants/`); no
-  package lays types there (`avro/types/`: nothing is preloaded); a
-  package with a list may lay the link to the schema registry there,
-  `avro/registry/`, and nothing else. And that a runtime topic a package
-  lays (any `mrepo/runtime/<folder>/` but `hooks/`) holds laid records
-  only, each the first of its topic, stamped with its offset as it is
-  laid (`mrepo-base-boot`, `lay`): a JSON object, its `topic` a string,
+  that declares none is a folder. And that the `avro` layer is brought
+  by the runtime package alone (its `.layer.json`); a package lays its
+  variants there (`avro/variants/<position>.json`, each `{ type }`, one
+  rule: `mrepo-base-request`, `laid`; which layers it brings is not
+  checked); no package lays types there (`avro/types/`: nothing is
+  preloaded); a package with a list may lay the link to the schema
+  registry there, `avro/registry/link/first.json`, a laid record, and
+  nothing else. And that a runtime topic a package lays (any
+  `mrepo/runtime/<folder>/` but `hooks/`), and the registry link's,
+  hold laid records only, each the first of its topic, stamped with its
+  offset as it is laid (`mrepo-base-request`, `laying`): a JSON object, its `topic` a string,
   its `offset` null, its value's type in `headers.valueType`, a `value`
   (a package's files checked by this rule of its own, not by shared
   code); `mrepo/runtime/identity/` refused (the identity is made at

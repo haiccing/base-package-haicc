@@ -8,6 +8,7 @@ import { tmpdir } from 'bare-os'
 import { join } from 'bare-path'
 import { pathToFileURL } from 'bare-url'
 import { relative } from 'mycelium-uri'
+import { manifestOf } from 'mrepo-base-request'
 
 // The package and its target (a path inside the package: /test/validate).
 function target (subject) {
@@ -26,8 +27,10 @@ export async function run (exec, { args: [subject, ...args] = [] }) {
     if (bytes === null) return null
     try { return JSON.parse(bytes.toString()) } catch (err) { throw new Error(`not a document: ${p}`, { cause: err }) }
   }
-  const manifest = await read('/packages/manifest.json')
-  const listed = manifest?.packages || {}
+  // its packages manifest's latest: its packages by name, as the in-situ
+  // tests read them
+  const manifest = await manifestOf(exec)
+  const listed = Object.fromEntries((manifest?.packages ?? []).map(({ name, ...p }) => [name, p]))
   if (!listed[pkg]) throw new Error(`not a package of this mrepo: ${pkg}`)
   const bundle = join(exec.runtime.dir, 'packages', `${pkg}.bundle`)
   if (!existsSync(bundle)) throw new Error(`its bundle missing: ${bundle}`)

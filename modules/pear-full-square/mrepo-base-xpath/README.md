@@ -25,11 +25,12 @@ nothing local to a machine.
 /main/host/.shortcuts.json     [{ "mrepo": "local/host", "link": "<key>" }]
 ```
 
-Where it leads on this machine is in the links layer, the mrepo's own:
-the link's record, by the key the shortcut names:
+Where it leads on this machine is in the links layer, the mrepo's own,
+one topic, the index: every link of the mrepo with its mount point, the
+one a shortcut names by its key among `main`'s:
 
 ```
-/links/<key>.json     { "key": "<key>", "uri": "local/host", "at": "host", "folder": "../local/host", ... }
+/links/<offset>.json  { ..., "value": { "links": [{ "mount": "main/host", "key": "<key>", "uri": "local/host", "at": "host", "folder": "../local/host", ... }, { "mount": "avro/registry/link", "uri": "local/avro-registry" }] } }
 ```
 
 ## Unique URIs

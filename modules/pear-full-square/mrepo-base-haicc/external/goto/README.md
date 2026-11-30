@@ -54,8 +54,9 @@ The command that follows, its parts: `<protocol>/<action> <URI>
 
 - **A peer of the swarm, by its unique URI**: a URI that is no position
   here and has a swarm and a name (`swarm-1/peer-2`) is handed to
-  `dispatch/send`, where the mrepo has the `dispatch` protocol active: a
-  swarm's peer. It is routed to that peer directly, resolved by the
+  `dispatch/send`, where the mrepo has the `dispatch` protocol active
+  (in the active protocols' latest record, `mrepo-base-protocol`'s
+  `activeOf`): a swarm's peer. It is routed to that peer directly, resolved by the
   peer's `rns`; what follows the unique URI goes on with the command.
 
 - **At a shortcut** the command is sent on: the hop takes its own

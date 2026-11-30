@@ -5,13 +5,16 @@
 import { join } from 'bare-path'
 import { uriOf, primitiveOf } from 'mycelium-avro'
 import { filled, drop, completed, hasInbox, MREPOS, AUTHOR } from 'mrepo-base-request'
-import { typesOf, refers, fileOf } from '../types/index.js'
+import { latest, update, nameOf } from 'mycelium-topic-folder'
+import { typesOf, refers, HELD, HELD_TYPE } from '../types/index.js'
 
 // How long the registry is waited for, in seconds: a local mrepo, a get of
 // milliseconds.
 export const TYPE_TIMEOUT = 10
-// The link to the registry, in the avro layer (a package's setup).
-export const LINK = '/avro/registry/link.json'
+// The link to the registry, in the avro layer: one topic, its record laid
+// by the setup of the package that defines the mrepo, its value a link
+// ({ uri }).
+export const LINK = '/avro/registry/link'
 // The type of the schema the registry attaches (its package declares it).
 export const SCHEMA = 'haiccing/base-component-avro-registry/schema'
 
@@ -25,9 +28,9 @@ export const SCHEMA = 'haiccing/base-component-avro-registry/schema'
 export const schemaRead = content => ({ text: primitiveOf('avro/string').fromBuffer(Buffer.from(content, 'base64')) })
 
 // One request for types at a time: the pass and a job never write the
-// avro layer at once.
+// avro layer at once (a variant written by the runtime the same way).
 let held = Promise.resolve()
-const oneAtATime = fn => {
+export const oneAtATime = fn => {
   const run = held.then(fn, fn)
   // catch: a request for types that failed: its caller has the failure; the next one goes on
   held = run.catch(() => {})
@@ -36,7 +39,8 @@ const oneAtATime = fn => {
 
 // requestTypes(ctx, uris, { timeout }) -> the URIs requested. Each not held
 // whole (it, and the types it names), one of AVRO's own never: requested
-// with what it names, written in one commit, ctx.types read again.
+// with what it names, written in one commit, a new record of the types
+// held (the update helper: each { text } by its URI), ctx.types read again.
 export async function requestTypes (ctx, uris = [], { timeout = TYPE_TIMEOUT } = {}) {
   if (!uris.length) return []
   return oneAtATime(async () => {
@@ -58,8 +62,9 @@ export async function requestTypes (ctx, uris = [], { timeout = TYPE_TIMEOUT } =
       }
     }
     for (const uri of wanted) await want(uri)
+    const rec = await update(ctx.repo, HELD, HELD_TYPE, 'types', [...schemas].map(([uri, text]) => ({ key: uri, value: { text } })))
     const c = await ctx.writer.change('avro')
-    for (const [uri, schema] of schemas) await c.put(fileOf(uri).slice('/avro'.length), Buffer.from(schema))
+    await c.put(`${HELD.slice('/avro'.length)}/${nameOf(rec.offset)}.json`, Buffer.from(JSON.stringify(rec) + '\n'))
     await c.commit(`Types requested of the schema registry: ${[...schemas.keys()].join(', ')}`, { author: AUTHOR })
     ctx.types = await typesOf(ctx.repo)
     return [...schemas.keys()]
@@ -76,9 +81,11 @@ function holds (ctx, uri) {
 // mrepos/; its inbox there (<dir>/haicc/inbox), or nothing is dropped (a drop makes the folder,
 // and the registry's deploy would then be refused, in the way).
 async function reach (ctx, uri) {
-  let link
-  // catch: no link here (the registry itself, a package without one): fails at once
-  try { link = JSON.parse((await ctx.repo.read(LINK)).toString()) } catch (err) { throw new Error(`type not held: ${uri} (no link to the schema registry here)`, { cause: err }) }
+  // (no link here, the registry itself, a package without one, or a
+  // tombstone: fails at once)
+  // catch: no avro layer: no link
+  const link = (await latest(ctx.repo, LINK).catch(() => null))?.value ?? null
+  if (!link?.uri) throw new Error(`type not held: ${uri} (no link to the schema registry here)`)
   if (!ctx.work) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no work folder)`)
   const dir = join(ctx.work, MREPOS, link.uri)
   if (!hasInbox(dir)) throw new Error(`type not held: ${uri} (the schema registry is not reachable: no inbox at ${dir})`)

@@ -2,10 +2,13 @@
 // its code does not know: a value whose type its data names (README.md
 // beside it).
 import { typeOf, uriOf, primitiveOf } from 'mycelium-avro'
+import { latest } from 'mycelium-topic-folder'
 
-// Where an mrepo holds its types: its avro layer, a file a type at its URI.
+// Where an mrepo holds its types: its avro layer, one topic, its value the
+// document of the types by URI, a held-types ({ types: { <uri>: schema } },
+// each { text }, the schema's JSON text; the registry component's type).
 export const HELD = '/avro/types'
-export const fileOf = uri => `${HELD}/${uri}.avsc`
+export const HELD_TYPE = 'haiccing/base-component-avro-registry/held-types'
 
 // The named types a schema refers to and does not define itself.
 export function refers (schema) {
@@ -33,12 +36,11 @@ export function refers (schema) {
 // log: none (reads only; whoever asks says what it did)
 export async function typesOf (repo) {
   const schemas = new Map()
-  // (no avro layer, or nothing in it: the selection is empty, it holds none)
-  for (const [path] of await repo.select(`${HELD}/*/*/*`)) {
-    if (!path.endsWith('.avsc')) continue
-    const text = (await repo.read(path)).toString()
-    // catch: not JSON: said with the file it is
-    try { schemas.set(path.slice(HELD.length + 1, -'.avsc'.length), JSON.parse(text)) } catch (err) { throw new Error(`not a type's file: ${path} (${err.message})`, { cause: err }) }
+  // (no avro layer, no record, or a tombstone: it holds none)
+  // catch: no avro layer: none held
+  for (const [uri, { text }] of Object.entries((await latest(repo, HELD).catch(() => null))?.value?.types ?? {})) {
+    // catch: not JSON: said with the type it is
+    try { schemas.set(uri, JSON.parse(text)) } catch (err) { throw new Error(`not a type's schema: ${uri} (${err.message})`, { cause: err }) }
   }
   const named = {}
   const types = new Map()
@@ -50,7 +52,7 @@ export async function typesOf (repo) {
     if (own) { types.set(uri, own); return own }
     if (typeof uri !== 'string' || !uri || uri.split('/').some(p => !p || p === '.' || p === '..')) throw new Error(`not a type's name: ${uri}`)
     const schema = schemas.get(uri)
-    if (!schema) throw new Error(`type not held: ${uri} (not in this mrepo's avro layer, ${fileOf(uri)}; a type not held is the schema registry's to give)`)
+    if (!schema) throw new Error(`type not held: ${uri} (not in this mrepo's avro layer, ${HELD}; a type not held is the schema registry's to give)`)
     for (const name of refers(schema)) {
       if (name in named) continue
       const other = uriOf(name)

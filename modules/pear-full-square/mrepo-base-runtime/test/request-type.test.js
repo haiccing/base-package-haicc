@@ -12,7 +12,8 @@ import { p2pgitBackend, writer, openRepo } from 'mycelium-git'
 import { inboxOf, outboxOf, OUTBOX, requestRecord, returned, ensure, internal, post, request, layer, AUTHOR, PENDING, EXECUTE, DONE } from 'mrepo-base-request'
 import { execute } from 'mrepo-base-execute'
 import { primitiveOf } from 'mycelium-avro'
-import { typesOf, requestTypes, schemaRead, fileOf, LINK, SCHEMA } from '../index.js'
+import { latest, record, pathOf } from 'mycelium-topic-folder'
+import { typesOf, requestTypes, schemaRead, variant, LINK, SCHEMA, HELD } from '../index.js'
 
 const NOTE = { type: 'record', name: 'haiccing.testFixture.note', fields: [{ name: 'text', type: 'string' }, { name: 'part', type: ['null', 'haiccing.testFixture.part'], default: null }] }
 const PART = { type: 'record', name: 'haiccing.testFixture.part', fields: [{ name: 'n', type: 'long' }] }
@@ -33,7 +34,7 @@ async function mrepo (t, { link = true, inbox = true } = {}) {
   await backend.init()
   const w = writer(backend)
   for (const b of ['main', 'protocols', 'avro']) await w.createLayer(b, `Create ${b}`, { author: AUTHOR })
-  if (link) { const c = await w.change('avro'); await c.put('/registry/link.json', Buffer.from(JSON.stringify({ uri: REGISTRY }))); await c.commit('Its link', { author: AUTHOR }) }
+  if (link) { const c = await w.change('avro'); await c.put(pathOf('/registry/link', 1762732800000), Buffer.from(JSON.stringify(record(LINK, 'haiccing/base-package-runtime/link', { uri: REGISTRY }, 1762732800000)))); await c.commit('Its link', { author: AUTHOR }) }
   const registry = join(work, 'mrepos', REGISTRY)
   if (inbox) mkdirSync(join(registry, 'haicc', 'inbox'), { recursive: true })
   const ctx = { work, dir, name: 'x', uri: 'local/x', backend, repo: openRepo(backend), writer: w }
@@ -73,7 +74,8 @@ test('a type requested: asked of the registry by a filled request, its schema wr
   t.alike(await requestTypes(ctx, ['haiccing/test-fixture/part']), ['haiccing/test-fixture/part'], 'requested: its URI said')
   const [asked] = r.arrived
   t.alike([asked.command, asked.form.protocol, asked.form.action, asked.form.uri, asked.from, asked.to, asked.reply], [null, 'avro-registry', 'get', ['main', 'haiccing/test-fixture/part'], 'local/x', REGISTRY, '/local/x/avro'], 'a filled request, no line: from this mrepo, to the registry, its reply non-null')
-  t.alike(JSON.parse((await ctx.repo.read(fileOf('haiccing/test-fixture/part'))).toString()), PART, 'its schema in the avro layer, at its URI')
+  const heldNow = await latest(ctx.repo, HELD)
+  t.alike([heldNow.headers.valueType, JSON.parse(heldNow.value.types['haiccing/test-fixture/part'].text)], ['haiccing/base-component-avro-registry/held-types', PART], 'its schema in the avro layer: a record of the types held, by its URI, { text }')
   t.ok(ctx.types.type('haiccing/test-fixture/part'), 'held: ctx.types read again')
   t.alike([await requestTypes(ctx, ['haiccing/test-fixture/part']), r.arrived.length], [[], 1], 'held: not asked again, nothing dropped')
   t.alike(await requestTypes(ctx, []), [], 'none asked for: none')
@@ -108,7 +110,7 @@ test('a type that cannot be had: no link, no inbox at the registry: failed at on
   const h = standIn(half.registry, uri => (uri === 'haiccing/test-fixture/part' ? 'failed' : 'done'))
   t.teardown(h.stop)
   await t.exception(requestTypes(half.ctx, ['haiccing/test-fixture/note']), /type not held: haiccing\/test-fixture\/part, named in haiccing\/test-fixture\/note/, 'a named one failing: the whole fails, said')
-  t.is(await half.ctx.repo.read(fileOf('haiccing/test-fixture/note')).catch(() => null), null, 'neither written: none held half')
+  t.is(await latest(half.ctx.repo, HELD), null, 'neither written: none held half')
 })
 
 test('one request for types at a time: two at once, the second asked after the first is written; the same type asked twice at once, requested once', async (t) => {
@@ -155,6 +157,16 @@ test('the real pass: an action attaching a value of a type not held, its type re
   const failed = await qrun('note/attach .')
   t.alike([failed.returned.status, failed.returned.message.split('\n')[1]], ['failed', 'type not held: haiccing/test-fixture/part (the schema registry did not complete the request in 0.3 s)'], 'the registry silent: failed after the timeout, said')
   t.is((await qrun('note/say .')).returned.status, 'done', 'the next request taken in and done')
+})
+
+test('a variant at a position, written into the avro layer by the runtime, an internal handler; removed by a null type', async (t) => {
+  const { ctx } = await mrepo(t)
+  t.alike(await variant(ctx, 'main/host', 'haiccing/base-package-runtime/link'), { type: 'haiccing/base-package-runtime/link' }, 'written')
+  t.alike(JSON.parse((await ctx.repo.read('/avro/variants/main/host.json')).toString()), { type: 'haiccing/base-package-runtime/link' }, 'at its position, as it is addressed')
+  t.is(await variant(ctx, 'main/host', null), null, 'removed')
+  t.is(await ctx.repo.find('/avro/variants/main/host.json'), null, 'gone')
+  t.is(await variant(ctx, 'main/host', null), null, 'none there: nothing done')
+  await t.exception(variant(ctx, '../x', 'a/b/c'), /not a position: \.\.\/x/)
 })
 
 test('the registry\'s answer read by a fixed reader: its content, the schema type\'s binary, read as { text } by code made for it, no type held', (t) => {

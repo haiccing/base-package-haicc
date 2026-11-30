@@ -36,9 +36,11 @@ order, its unique URI first, exact: `<uri> at <position>, from
 <package>, running.`
 
 - its position: where it is from the mrepo asked, the positions of the
-  links down to it, forward only (`workbench/docs`; `.`, the mrepo
+  links down to it (each mrepo's links' index, its latest record,
+  `main`'s links), forward only (`workbench/docs`; `.`, the mrepo
   itself); `not reached from here` where it is not forward of it;
-- its package: the one that defines it (its list's last);
+- its package: the one that defines it (its packages manifest's latest,
+  its last package); an mrepo without the layer, none;
 - `running` or `not running`: its runtime answering over its socket.
 
 Nothing selected: said, `None of the install's <m> mrepos selected by

@@ -2,8 +2,8 @@
 
 The types a runtime's own mrepo holds, in its `avro` layer, for what its code does not know.
 
-A runtime has its types from its own mrepo's `avro` layer,
-`avro/types/<org>/<package>/<name>.avsc` (`base-docs-package`,
+A runtime has its types from its own mrepo's `avro` layer, one topic,
+`/avro/types`, its latest record a `held-types` (`base-docs-package`,
 `mrepo/avro/`): a value whose type its data names (an attachment's
 content) is read and written by them. None is laid in at deploy: what
 the code knows it reads and writes by code made for it, checked at
@@ -29,11 +29,13 @@ as its runtime starts.
 - A name that is no URI of a type: `not a type's name: <name>`.
 - A type the mrepo does not hold: `type not held: <URI>`, with where it
   would be.
+- A schema that is not JSON: `not a type's schema: <URI>`.
 - A type that refers to a name with no URI: said, with the type.
 
 ## Also exported
 
-- `HELD`, `fileOf(uri)`: `/avro/types`, a type's file there.
+- `HELD`, `HELD_TYPE`: `/avro/types`, the topic, and its value's type,
+  `haiccing/base-component-avro-registry/held-types`.
 - `refers(schema)`: the named types a schema refers to and does not
   define itself.
 

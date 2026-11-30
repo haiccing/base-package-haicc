@@ -4,6 +4,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'bare-fs'
 import { join } from 'bare-path'
 import Bundle from 'bare-bundle'
 import { joined } from 'mycelium-uri'
+import { manifestOf } from 'mrepo-base-request'
 import { extract, built, LAYER, WANTED } from '../../internal/info/index.js'
 
 const CONFIG = { mode: 'atomic', description: 'Info: the pages of the packages the mrepo links, each once, addressed by keywords from the top down, and their index (extracted as the mrepo is made ready).' }
@@ -23,7 +24,9 @@ const storedIn = store => (existsSync(store) ? readdirSync(store).filter(o => /^
 export async function extractAction (exec, { uri }) {
   const at = joined(uri)
   if (at !== '.' && at !== 'main') throw new Error(`info extract: the whole mrepo only, . (not ${at})`)
-  const listed = (await json(exec, '/packages/manifest.json'))?.packages
+  // its packages manifest's latest: its packages by name, in deploy order
+  const manifest = await manifestOf(exec)
+  const listed = manifest?.packages ? Object.fromEntries(manifest.packages.map(({ name, ...p }) => [name, p])) : null
   if (!listed) { exec.log('verbose', 'no packages', 'No packages manifest in this mrepo.'); return 'No packages linked here: nothing to extract.' }
   const dir = exec.runtime.dir
   // in deploy order, the mrepo's own last: the manifest's order
@@ -32,7 +35,7 @@ export async function extractAction (exec, { uri }) {
   // package in the store, the install's, reached through its packages
   // manifest's mapping, read only; nothing of them placed here
   const documents = (await json(exec, '/packages/.layer.json'))?.documents ?? null
-  const store = documents === 'store' ? (await json(exec, '/packages/manifest.json'))?.store ?? null : null
+  const store = documents === 'store' ? manifest.store ?? null : null
   if (documents === 'store' && !store) throw new Error('documents: store: the packages manifest names no store')
   const stored = store ? storedIn(store).filter(pkg => !listed[pkg]) : []
   const bundleOf = pkg => (listed[pkg] ? join(dir, 'packages', `${pkg}.bundle`) : join(store, `${pkg}.bundle`))

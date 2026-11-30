@@ -59,16 +59,18 @@ import { openStore } from 'p2p-store'
 import { mrepos } from 'p2p-mrepo'
 import { openRepo, writer } from 'mycelium-git'
 import { nativeBackend, p2pgitBackend } from 'mycelium-git'
-import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, continues, layer, internal, drain, hookOf, parse, runLines, PENDING, DONE, nameOf, tick, drop, requestRecord, latest, IDENTITY, checkpoint } from 'mrepo-base-request'
+import { INBOX, OUTBOX, INBOX_LAYER, OUTBOX_LAYER, MREPOS, inboxFolder, inboxOf, outboxOf, post, viewOf, gitdirOf, setting, request, principals, continues, layer, internal, drain, hookOf, parse, runLines, PENDING, DONE, drop, requestRecord, IDENTITY, manifestOf, checkpoint } from 'mrepo-base-request'
+import { nameOf, tick, latest } from 'mycelium-topic-folder'
 import { execute, failed, XPATH_LOG } from 'mrepo-base-execute'
 export { run as runtimeRun } from './external/run/index.js'
 export { lay as runtimeLay } from './external/lay/index.js'
 export { start as runtimeStart } from './external/start/index.js'
 export { stop as runtimeStop } from './external/stop/index.js'
 export { programAt, stateOf as programState, launch as launchProgram, end as endProgram } from './internal/program/index.js'
-import { typesOf, HELD, fileOf } from './internal/types/index.js'
+import { typesOf, HELD, HELD_TYPE } from './internal/types/index.js'
 import { requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA } from './internal/request-type/index.js'
-export { typesOf, HELD, fileOf, requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA }
+import { variant, VARIANTS } from './internal/variant/index.js'
+export { typesOf, HELD, HELD_TYPE, requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA, variant, VARIANTS }
 import { pathToFileURL } from 'bare-url'
 import pkg from './package.json' with { type: 'json' }
 
@@ -141,12 +143,14 @@ export async function open (at) {
 const socketOf = at => whereOf(at).socket
 
 // The actions the mrepo's linked packages offer (their protocol entry), by
-// protocol: from its packages layer's list, each bundle in its packages/.
+// protocol: from its packages manifest's latest (each package's name and
+// entries), each bundle in its packages/.
 export async function protocolsOf (repo, folder, skip = null) {
-  const listed = await repo.read('/packages/manifest.json').then(b => JSON.parse(b.toString()).packages || {}, () => ({}))
+  // catch: no packages layer: none listed
+  const listed = (await manifestOf(repo).catch(() => null))?.packages ?? []
   const actions = {}
   const protocols = {}
-  for (const [pkg, p] of Object.entries(listed)) {
+  for (const { name: pkg, ...p } of listed) {
     if (!(p.entries || []).includes('protocol') || pkg === skip) continue
     const bundle = join(folder, `${pkg}.bundle`)
     if (!existsSync(bundle)) throw new Error(`a linked package missing: ${bundle}`)
@@ -184,6 +188,10 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   // A type it needs and does not hold, requested of the schema registry
   // through its link (internal/request-type): ctx.types read again after.
   ctx.requestTypes = uris => requestTypes(ctx, uris)
+  // The variant at a position (a link's mount point: a deploy's), written
+  // into its avro layer by this internal handler, the avro layer closed to
+  // requests; type null: removed.
+  ctx.variant = (position, type) => variant(ctx, position, type)
   // A request into its own inbox, as its storage takes one: the inbox layer
   // straight on git, the inbox folder otherwise (taken in from there).
   // A line of a hook or a script, as the mrepo's own: queued here, placed by

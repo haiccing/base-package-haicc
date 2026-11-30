@@ -3,6 +3,7 @@
 // (README.md beside it).
 import { segmented, joined, selects, positionOf, ROOT } from 'mycelium-uri'
 import { query, MAIN } from 'mrepo-base-xpath'
+import { activeOf } from 'mrepo-base-protocol'
 
 export async function goto (exec, { uri, args = [] }) {
   if (!args.length) throw new Error('missing argument: command')
@@ -38,8 +39,9 @@ export async function goto (exec, { uri, args = [] }) {
       const written = whole.slice(MAIN.length + 1) || ROOT
       // No position here by that URI. A peer of this mrepo's swarm by its
       // unique URI (<swarm>/<peer>): dispatch's, where this mrepo has it
-      // active: routed there (dispatch/send), not through a shortcut.
-      if (written.includes('/') && await exec.find('protocols/dispatch.json') !== null) {
+      // active (the active protocols' latest record): routed there
+      // (dispatch/send), not through a shortcut.
+      if (written.includes('/') && (await activeOf(exec)).dispatch) {
         exec.log('verbose', 'dispatched', `Dispatched to ${written}: ${command}`)
         // catch: no such peer in the swarm either: said as one error, the cause kept; anything else thrown on
         try { return await exec.run(['dispatch/send', written, ...args]) } catch (err) {

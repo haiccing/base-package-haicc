@@ -26,8 +26,9 @@ it from then on.
 
 Each `type not held: <uri>`, then why:
 
-- `(no link to the schema registry here)`: no `avro/registry/link.json`
-  (the registry itself; a package whose setup carries none): at once.
+- `(no link to the schema registry here)`: no record of the registry
+  link's topic, `avro/registry/link` (the registry itself; a package
+  whose setup carries none; a tombstone): at once.
 - `(the schema registry is not reachable: no work folder)`, `(... no
   inbox at <folder>)` (no `<folder>/haicc/inbox`): at once, nothing dropped (a drop makes the inbox
   folder, and the registry's deploy would then be refused).
@@ -39,7 +40,11 @@ Each `type not held: <uri>`, then why:
 ## Also exported
 
 - `TYPE_TIMEOUT`: 10, in seconds.
-- `LINK`: `/avro/registry/link.json`.
+- `LINK`: `/avro/registry/link`, the topic of the registry link, its
+  latest record's value a `link`, `{ uri }`, laid by the setup of the
+  package that defines the mrepo.
+- `oneAtATime(fn)`: the avro layer written by one at a time (the
+  variants too).
 - `SCHEMA`: `haiccing/base-component-avro-registry/schema`, the type of
   the schema the registry attaches (its package declares it).
 - `schemaRead(content)`: the registry's answer read by a fixed reader,
@@ -64,7 +69,9 @@ Each `type not held: <uri>`, then why:
 - **Where the registry is**: `<work>/mrepos/<link's uri>`, mrepos side by
   side by their unique URIs.
 - **The closure first, one commit**: what a type names is requested
-  before anything is written, all of it then committed at once, so no
+  before anything is written, all of it then one new record of the
+  types held (`mycelium-topic-folder`'s `update`, each `{ text }` by
+  its URI), committed at once, so no
   type is ever held without what it names, across a restart too.
 - **Committed as requested**, for now (the checkpoint rules later:
   `base-docs-package`, `mrepo/avro/`).

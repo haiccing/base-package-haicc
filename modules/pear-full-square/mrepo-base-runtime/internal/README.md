@@ -7,3 +7,4 @@ The methods the actions call directly, never requested.
 - [program](program/)
 - [request-type](request-type/)
 - [types](types/)
+- [variant](variant/)

@@ -13,6 +13,9 @@ import { extractAction } from '../external/extract/index.js'
 import { get } from '../external/get/index.js'
 import { clear } from '../external/clear/index.js'
 
+// The packages manifest, its topic's record: its packages in deploy order, by name.
+const MANIFEST_AT = '/packages/manifest/1762732800000.json'
+const MF = ({ packages, store = null }) => Buffer.from(JSON.stringify({ topic: '/packages/manifest', key: null, offset: 1762732800000, headers: { valueType: 'haiccing/base-package-boot/package-manifest' }, value: { packages: packages.map(name => ({ name, sha256: 'x', id: null, entries: [], addons: [] })), sources: [], store } }))
 const B = s => Buffer.from(s)
 const J = b => JSON.parse(b.toString())
 const page = (title, line, menu = [], rest = '') => `# ${title}\n\n${line}\n${menu.length ? `\n## Links\n\n${menu.map(([l, t]) => `- [${l}](${t})`).join('\n')}\n` : ''}${rest}`
@@ -151,11 +154,13 @@ test('the actions: extract writes the layer, get reads it by keywords', async (t
       mkdirSync(join(dir, 'packages', 'org'), { recursive: true })
       writeFileSync(join(dir, 'packages', `${p.pkg}.bundle`), b.toBuffer())
     }
-    const files = { '/packages/manifest.json': B(JSON.stringify({ packages: { 'org/base-package-x': {}, 'org/package-docs-mrepo': {}, 'org/base-component-y': {} } })) }
+    const files = { [MANIFEST_AT]: MF({ packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'] }) }
     const writes = []
     const exec = {
       runtime: { dir },
       read: async p => { if (!(p in files)) throw new Error(`nothing at ${p}`); return files[p] },
+      // a topic's records, as an execution selects them
+      select: async u => Object.keys(files).filter(p => p.startsWith(u.slice(0, -1)) && !p.slice(u.length - 1).includes('/')).map(p => [p, {}]),
       find: async function (p) { try { return await this.read(p) } catch { return null } },
       log (level, event, line) { if (typeof line !== 'string') throw new Error(`not a log entry: ${event}`) },
       step: async (event, line, fn) => fn(),
@@ -199,12 +204,14 @@ test('documents: store: every other package in the store documented, below its o
     bundle(store, other)
     mkdirSync(join(store, 'addons'), { recursive: true })
     const files = {
-      '/packages/manifest.json': B(JSON.stringify({ store, packages: { 'org/base-package-x': {}, 'org/package-docs-mrepo': {}, 'org/base-component-y': {} } })),
+      [MANIFEST_AT]: MF({ store, packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'] }),
       '/packages/.layer.json': B(JSON.stringify({ packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'], documents: 'store' }))
     }
     const exec = {
       runtime: { dir },
       read: async p => { if (!(p in files)) throw new Error(`nothing at ${p}`); return files[p] },
+      // a topic's records, as an execution selects them
+      select: async u => Object.keys(files).filter(p => p.startsWith(u.slice(0, -1)) && !p.slice(u.length - 1).includes('/')).map(p => [p, {}]),
       find: async function (p) { try { return await this.read(p) } catch { return null } },
       log (level, event, line) { if (typeof line !== 'string') throw new Error(`not a log entry: ${event}`) },
       step: async (event, line, fn) => fn(),
@@ -224,7 +231,7 @@ test('documents: store: every other package in the store documented, below its o
     t.alike(Object.keys(files).filter(p => p.startsWith('/info/') && p !== '/info/.layer.json'), [], 'nothing of it left, the layer\'s config kept')
     t.is(await clear(exec, { uri: ['.'] }), 'Nothing built in the info layer: nothing removed.', 'clear again: nothing built, a repeat')
     await t.exception(clear(exec, { uri: ['main', 'x'] }), /info clear: the whole mrepo only/)
-    files['/packages/manifest.json'] = B(JSON.stringify({ packages: {} }))
+    files[MANIFEST_AT] = MF({ packages: [] })
     await t.exception(extractAction(exec, { uri: ['.'] }), /documents: store: the packages manifest names no store/, 'documents the store, names none: said')
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(store, { recursive: true, force: true }) }
 })

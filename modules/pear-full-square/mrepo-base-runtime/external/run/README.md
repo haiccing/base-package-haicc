@@ -49,6 +49,7 @@ What it says, natural language:
 - **In situ**: the tests that run where the package is deployed are
   handed the mrepo (`MREPO`), the package (`PACKAGE`) and the mrepo's
   state in a file (`SITU`): its info as extracted, its layers, its
-  packages' manifest (`packages`, and the `sources` it records), each
+  packages manifest's latest (`packages`, a map by name built from its
+  array, and the `sources` it records), each
   linked bundle's hash. The file is removed
   after.

@@ -133,7 +133,7 @@ Run by the repository's runtime
 mrepo's packages'; its tests run it with actions of their own. An
 action writes the targets the mrepo has: `main`, `runtime`, `info`,
 `protocols`, `links`. A path it reads or writes by is given relative from the
-mrepo's root (`runtime/hooks/boot.haicc`) or slash-led, the same.
+mrepo's root (`runtime/hooks/<offset>.json`) or slash-led, the same.
 
 ## Tests
 
@@ -147,7 +147,10 @@ there: `null` then; anything else that goes wrong is thrown), `node`,
 `children`, `bytes` (the tree itself, for a query: the one node at a plain
 URI as the execution sees it, a node's children, a file's content), `put`,
 `remove` (collected), `runtime` (the
-runtime's context, read only: its name, its work folder, its directory). Two
+runtime's context, read only: its name, its work folder, its directory;
+and its internal handlers: `variant(position, type)`, the variant at a
+position written into the `avro` layer, closed to requests, `type` null
+removing it: a deploy's link at its mount point). Two
 contexts:
 local, the action's: `commit()` (the writes so far committed to the
 execution branches; later reads see them), `discard()` (the uncommitted writes

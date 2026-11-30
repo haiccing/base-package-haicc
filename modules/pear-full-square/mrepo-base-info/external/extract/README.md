@@ -2,7 +2,9 @@
 
 Writes the mrepo's info layer from its linked packages' bundles, replacing what is there.
 
-Each linked package's bundle is read for its READMEs, its `package.json`,
+Each linked package (its packages manifest's latest record,
+`/packages/manifest`, its packages in deploy order) has its bundle read
+for its READMEs, its `package.json`,
 its list and its third-party record; where its list documents the store
 (`"documents": "store"`), every other package in the store too, through
 its packages manifest's mapping, read only. Run by a hook, where the
@@ -44,8 +46,8 @@ What it writes, in the `info` layer:
 ## Errors
 
 - A URI that is not the mrepo itself.
-- The packages manifest is no document; it documents the store and
-  names none.
+- The packages manifest's latest record does not read; it documents the
+  store and names none.
 
 ## Design
 

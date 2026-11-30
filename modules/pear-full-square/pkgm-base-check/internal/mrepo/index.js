@@ -13,8 +13,7 @@ const STREAMING = ['haicc/inbox', 'haicc/outbox', 'request/done']
 // The status transitions a hook can hang on: boot (the runtime's), the rest the service's.
 const TRANSITIONS = ['boot', 'commission', 'initialise', 'start', 'stop', 'shutdown', 'decommission']
 const json = f => JSON.parse(readFileSync(f, 'utf8'))
-// The one package that lays into an mrepo's avro layer at deploy, its
-// variants (a package with a list lays its link there too).
+// The package that brings an mrepo's avro layer (its .layer.json).
 const AVRO_BRINGER = 'base-package-runtime'
 
 // The leaves of a structure: each folder holding a .layer.json, by its path.
@@ -46,13 +45,15 @@ export function checkStructure (pkg) {
   if (!existsSync(root)) return out
   const ls = leaves(root)
   for (const n of readdirSync(root).sort()) if (!statSync(join(root, n)).isDirectory() && n !== 'README.md') at(`mrepo/${n}: a file outside a layer`)
-  // the avro layer: laid in at deploy by the runtime package alone, its
-  // variants (avro/variants/<position>); no package lays types there,
-  // nothing is preloaded (a structure fixed in code is checked at build
-  // time; any other type comes from the schema registry). A package that
-  // defines an mrepo (its list) may lay the link to the registry,
-  // avro/registry/link.json (its type the runtime package's link), and
-  // nothing else there: its setup's.
+  // the avro layer: brought by the runtime package (its .layer.json); a
+  // package lays its variants there, of the layers it brings
+  // (avro/variants/<position>.json, each { type }: one rule, mrepo-base-
+  // request's laid); no package lays types there, nothing is preloaded (a
+  // structure fixed in code is checked at build time; any other type comes
+  // from the schema registry). A package that defines an mrepo (its list)
+  // may lay the link to the registry, avro/registry/link/first.json (a laid
+  // record of the runtime package's link), and nothing else there: its
+  // setup's.
   if (existsSync(join(root, 'avro'))) {
     // catch: no package.json that reads: no name (said by the package check)
     const { name = null, docs = false } = (() => { try { return json(join(pkg, 'package.json')) } catch { return {} } })()
@@ -60,9 +61,19 @@ export function checkStructure (pkg) {
     if (docs !== true) {
       if (existsSync(join(root, 'avro', 'types'))) at('mrepo/avro/types: a package lays no types into the avro layer (nothing is preloaded: a structure fixed in code is checked at build time, any other type comes from the schema registry)')
       // (its types said once, above)
-      const rest = readdirSync(join(root, 'avro')).filter(n => n !== 'types' && n !== 'README.md')
-      const linkOnly = existsSync(join(root, 'packages', '.layer.json')) && rest.every(n => n === 'registry') && (!existsSync(join(root, 'avro', 'registry')) || readdirSync(join(root, 'avro', 'registry')).every(n => n === 'link.json'))
-      if (rest.length && !linkOnly && name !== AVRO_BRINGER) at(`mrepo/avro: a package lays nothing into the avro layer (the ${AVRO_BRINGER} alone does, its variants; a package with a list may lay avro/registry/link.json, the link, alone)`)
+      const rest = readdirSync(join(root, 'avro')).filter(n => !['types', 'variants', 'README.md'].includes(n) && !(n === '.layer.json' && name === AVRO_BRINGER))
+      const linkOnly = existsSync(join(root, 'packages', '.layer.json')) && rest.every(n => n === 'registry') && (!existsSync(join(root, 'avro', 'registry')) || (readdirSync(join(root, 'avro', 'registry')).every(n => n === 'link') && readdirSync(join(root, 'avro', 'registry', 'link')).every(n => n === 'first.json')))
+      if (rest.length && !linkOnly) at(`mrepo/avro: a package lays its variants into the avro layer (avro/variants/<position>.json), and, with a list, the link to the registry (avro/registry/link/first.json, a laid record) alone; the layer itself is the ${AVRO_BRINGER}'s`)
+      // each variant: a JSON object naming a type by its URI
+      const variants = join(root, 'avro', 'variants')
+      const walk = rel => readdirSync(join(variants, rel)).sort().flatMap(n => statSync(join(variants, rel, n)).isDirectory() ? walk(rel ? `${rel}/${n}` : n) : [rel ? `${rel}/${n}` : n])
+      for (const f of existsSync(variants) ? walk('') : []) {
+        if (f.endsWith('README.md')) continue
+        let v = null
+        // catch: not JSON: not a variant, said
+        try { v = json(join(variants, f)) } catch {}
+        if (!(f.endsWith('.json') && v && typeof v === 'object' && !Array.isArray(v) && typeof v.type === 'string' && Object.keys(v).length === 1)) at(`mrepo/avro/variants/${f}: not a variant (<position>.json, { "type": <a type's URI> })`)
+      }
     }
   }
   // every name it lays in: a URI's name, and then data; or hidden, a name
@@ -127,19 +138,23 @@ export function checkStructure (pkg) {
     }
   }
   // the runtime layer's topics a package lays (any mrepo/runtime/<folder>/
-  // but hooks/): each file the first record of its topic, laid (stamped
-  // with its offset as it is laid: mrepo-base-boot, lay): a JSON object,
+  // but hooks/), and the registry link's: each file the first record of
+  // its topic, laid (stamped with its offset as it is laid: mrepo-base-
+  // request, laying): a JSON object,
   // its topic a string, its offset null, its value's type named in its
   // headers (headers.valueType, a string), a value. The identity is none of
   // a package's: made at deploy.
   const runtimeDir = join(root, 'runtime')
-  for (const t of existsSync(runtimeDir) ? readdirSync(runtimeDir).sort().filter(n => n !== 'hooks' && statSync(join(runtimeDir, n)).isDirectory()) : []) {
-    if (t === 'identity') { at('mrepo/runtime/identity: a package lays no identity (made at deploy, the mrepo\'s own unique URI)'); continue }
-    for (const f of readdirSync(join(runtimeDir, t)).sort().filter(n => n !== 'README.md')) {
+  const topics = (existsSync(runtimeDir) ? readdirSync(runtimeDir).sort().filter(n => n !== 'hooks' && statSync(join(runtimeDir, n)).isDirectory()) : []).map(t => `runtime/${t}`)
+  // and the registry link's topic (avro/registry/link/), laid the same way
+  if (existsSync(join(root, 'avro', 'registry', 'link')) && statSync(join(root, 'avro', 'registry', 'link')).isDirectory()) topics.push('avro/registry/link')
+  for (const t of topics) {
+    if (t === 'runtime/identity') { at('mrepo/runtime/identity: a package lays no identity (made at deploy, the mrepo\'s own unique URI)'); continue }
+    for (const f of readdirSync(join(root, t)).sort().filter(n => n !== 'README.md')) {
       let r = null
       // catch: not JSON: not a record, said
-      try { r = json(join(runtimeDir, t, f)) } catch {}
-      if (!(f.endsWith('.json') && r && typeof r === 'object' && !Array.isArray(r) && typeof r.topic === 'string' && r.offset === null && typeof r.headers?.valueType === 'string' && r.value !== undefined)) at(`mrepo/runtime/${t}/${f}: not a laid record (a JSON object: its topic a string, its offset null, its value's type in headers.valueType, a value)`)
+      try { r = json(join(root, t, f)) } catch {}
+      if (!(f.endsWith('.json') && r && typeof r === 'object' && !Array.isArray(r) && typeof r.topic === 'string' && r.offset === null && typeof r.headers?.valueType === 'string' && r.value !== undefined)) at(`mrepo/${t}/${f}: not a laid record (a JSON object: its topic a string, its offset null, its value's type in headers.valueType, a value)`)
     }
   }
   return out

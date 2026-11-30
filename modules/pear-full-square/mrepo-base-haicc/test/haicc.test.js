@@ -14,6 +14,9 @@ function context (files) {
     children: async n => (n.type === 'blob' ? null : [...new Set(Object.keys(files).filter(f => f.startsWith(n.p + '/')).map(f => f.slice(n.p.length + 1).split('/')[0]))].sort().map(name => [name, { type: kind(`${n.p}/${name}`), p: `${n.p}/${name}` }])),
     bytes: async n => Buffer.from(JSON.stringify(files[n.p])),
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null),
+    // a topic's records, as an execution selects and reads them: a path from the root
+    select: async u => { const d = u.replace(/^\//, '').slice(0, -2); return Object.keys(files).filter(f => f.startsWith(d + '/') && !f.slice(d.length + 1).includes('/')).map(f => ['/' + f]) },
+    read: async p => Buffer.from(JSON.stringify(files[p.replace(/^\//, '')])),
     log: function (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line }) },
     step: async function (event, line, fn, level = 'verbose') { const r = await fn(); const said = typeof line === 'function' ? line(r) : line; if (typeof said !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line: said }); return r },
     run: async (command, opts) => { seen.ran.push(command); seen.at.push(opts?.at); return said(command) },
@@ -32,12 +35,13 @@ const FILES = () => ({
   'main/swarms/swarm-1/.node.json': { state: 'started', size: 3 },
   'main/swarms/swarm-2/.node.json': { state: 'stopped', size: 1 },
   'main/swarms/swarm-3/.node.json': { state: 'started', size: 9 },
-  'links/k-host.json': { key: 'k-host', uri: 'local/host', at: 'host', folder: '../local/host' },
-  'links/k-far.json': { key: 'k-far', uri: 'swarm-9/far', at: 'links/far', folder: '../swarm-9/far' },
+  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'main/host', key: 'k-host', uri: 'local/host', at: 'host', folder: '../local/host' }, { mount: 'main/links/far', key: 'k-far', uri: 'swarm-9/far', at: 'links/far', folder: '../swarm-9/far' }] } },
   'main/links/.node.json': {},
   'main/links/far/.node.json': {},
   'main/links/far/.shortcuts.json': [{ mrepo: 'swarm-9/far', link: 'k-far' }]
 })
+// the active protocols' record, dispatch among them
+const ACTIVE = { 'protocols/1795312345678.json': { topic: '/protocols', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-protocol/active-protocols' }, value: { protocols: { dispatch: { actions: {} } } } } }
 const HOST = { at: 'host', mrepo: 'local/host', link: 'k-host', folder: '../local/host', dir: '/work/mrepos/local/host' }
 
 test('goto: at the root executed here; at a shortcut sent on; no command', async (t) => {
@@ -107,14 +111,14 @@ test('haicc/script: the lines, each a simple command, run where the URI points; 
 })
 
 test('a peer of the swarm by its unique URI: no position here, handed to dispatch where the mrepo has it active', async (t) => {
-  const { exec, seen } = context({ ...FILES(), 'protocols/dispatch.json': {} })
+  const { exec, seen } = context({ ...FILES(), ...ACTIVE })
   t.alike(await goto(exec, { uri: ['main', 'swarm-1/peer-2'], args: ['crud/read', '.'] }), said(['dispatch/send', 'swarm-1/peer-2', 'crud/read', '.']), 'haicc swarm-1/peer-2 crud/read .: dispatch/send, the URI as written, the command after it')
   t.alike(await goto(exec, { uri: ['main', 'swarm-1/peer-2/notes'], args: ['crud/read', '.'] }), said(['dispatch/send', 'swarm-1/peer-2/notes', 'crud/read', '.']), 'what follows the unique URI goes with it')
   t.alike(seen.sent, [], 'not through a shortcut')
   await goto(exec, { uri: ['main', 'swarms/swarm-1'], args: ['crud/read', '.'] })
   t.alike(seen.ran.at(-1), ['crud/read', '.'], 'a position that is here: executed here, as before')
   await t.exception(goto(exec, { uri: ['main', 'nowhere'], args: ['crud/read', '.'] }), /haicc nowhere: no node there$/, 'one name only: no unique URI, not dispatched')
-  const none = context({ ...FILES(), 'protocols/dispatch.json': {} })
+  const none = context({ ...FILES(), ...ACTIVE })
   none.exec.run = async () => { throw new Error('no peer of the swarm by that unique URI: swarm-1/nope (rns/status says who is registered)') }
   await t.exception(goto(none.exec, { uri: ['main', 'swarm-1/nope'], args: ['crud/read', '.'] }), /haicc swarm-1\/nope: no node there, and no peer of the swarm by that unique URI/, 'no peer of the swarm either: one error')
   none.exec.run = async () => { throw new Error('not reachable yet: swarm-1/far lives on elsewhere') }

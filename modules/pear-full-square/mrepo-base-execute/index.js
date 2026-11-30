@@ -123,8 +123,8 @@ const causesOf = err => { const out = []; for (let c = err?.cause; c && out.leng
 export const TARGETS = ['main', 'runtime', 'info', 'protocols', 'links']
 
 // A path as the execution reads and writes by, given either way: relative
-// from the mrepo's root (runtime/hooks/boot.haicc), or slash-led
-// (/runtime/hooks/boot.haicc), meaning the same.
+// from the mrepo's root (runtime/identity/<offset>.json), or slash-led
+// (/runtime/identity/<offset>.json), meaning the same.
 const abs = path => (path.startsWith('/') ? path : slashed(path))
 
 // What is not there, said with what is: the protocol (the mrepo's
@@ -206,6 +206,10 @@ const runtimeView = ctx => Object.freeze({
   completedBy: ctx.completedBy ?? null,
   // a command placed as the mrepo's own internal request, the request returned back
   own: ctx.own ?? null,
+  // the variant at a position written into the avro layer, an internal
+  // handler of the runtime's (the avro layer closed to requests): (position,
+  // type), type null removing it
+  variant: ctx.variant ?? null,
   branches: async () => (await ctx.backend.listBranches()).map(([b]) => b),
   // the protocols the runtime loaded, their configs by name
   protocols: ctx.protocols ?? {},

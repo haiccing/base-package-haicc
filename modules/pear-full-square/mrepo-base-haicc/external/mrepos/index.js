@@ -6,7 +6,9 @@ import { openRepo, p2pgitBackend } from 'mycelium-git'
 import { query } from 'mycelium-xpath'
 import { ask } from 'mrepo-base-runtime'
 import { segmented, joined } from 'mycelium-uri'
-import { MREPOS, latest, IDENTITY } from 'mrepo-base-request'
+import { MREPOS, IDENTITY, manifestOf } from 'mrepo-base-request'
+import { latest } from 'mycelium-topic-folder'
+import { links as linksOf, MAIN } from 'mrepo-base-xpath'
 
 // The registry: every mrepo's folder under mrepos/, by its unique URI, a
 // path (no mrepo's folder inside another's: a folder with .git ends it).
@@ -19,22 +21,17 @@ function registered (base, at = base) {
 
 // An mrepo read from its folder: its unique URI (its identity; the boot
 // mrepo's folder is mrepos/boot, its URI local/boot), the package that
-// defines it (its list's last), its links (each child's unique URI and
-// position in it).
+// defines it (its packages manifest's last), its links (each child's
+// unique URI and position in it, main's links of its index).
 // log: none (reads only; the action says what it found)
 async function readOf (dir) {
   const repo = openRepo(p2pgitBackend(join(dir, '.git'), { fs }))
-  // catch: a document not there: none
-  const json = async p => { try { return JSON.parse((await repo.read(p)).toString()) } catch { return null } }
-  const list = (await json('/packages/.layer.json'))?.packages ?? []
-  const links = []
+  // its packages, its manifest's latest; its links, its index's latest,
+  // main's (each child's unique URI and position in it)
+  // catch: an mrepo without the layer: none
+  const list = ((await manifestOf(repo).catch(() => null))?.packages ?? []).map(p => p.name)
   // catch: no links layer: no links
-  const files = await repo.select('/links/*').catch(() => [])
-  for (const [p] of files) {
-    if (!p.endsWith('.json') || p.endsWith('/.layer.json')) continue
-    const r = await json(p)
-    if (r?.uri && r?.at) links.push({ uri: r.uri, at: r.at })
-  }
+  const links = (await linksOf(repo).catch(() => [])).filter(l => l.mount?.startsWith(`${MAIN}/`) && l.uri && l.at).map(l => ({ uri: l.uri, at: l.at }))
   // (its identity: its topic's latest record)
   return { uri: (await latest(repo, IDENTITY))?.value?.uri ?? null, package: list.at(-1) ?? null, links }
 }

@@ -23,19 +23,21 @@ mrepo's own packages: `bare
   from a package. `test/runtime.js`: a command line for the tests, with no
   protocol of its own.
 - The protocols its linked packages offer (`protocolsOf`): each package
-  in its `packages` layer with a `protocol` entry, imported from its
+  of its packages manifest's latest (`/packages/manifest`) with a
+  `protocol` entry, imported from its
   `packages/` (the bundle's dispatcher, `run('/protocol')`: nothing else
   runs on import): its actions, and its configs, which the check reads
   (`ctx.protocols`).
 - Boot: the protocol protocol opened by the runtime itself, its own
-  request; then its boot hook file, `/runtime/hooks/boot.haicc`, a line a
+  request; then its boot hook (the hooks topic's latest record,
+  `/runtime/hooks`, its `boot`), a line a
   request of its own (internal, standing at `main`), one after the
   other; until they are done it takes nothing else from the inbox. The
   runtime names no other protocol: what is activated at boot is the
   hook's (the activations only: an mrepo's setup is its service's
   `initialise`).
-- **Commission**: after the boot hook, its `commission` hook,
-  `/runtime/hooks/commission.haicc`, the same way, its lines the mrepo's
+- **Commission**: after the boot hook, its `commission` hook, the same
+  way, its lines the mrepo's
   own: what the mrepo does once deployed, as its package says (its
   components deployed, each commissioned by its own; its service
   initialised, started). At every start: the runtime starts at a deploy
@@ -66,7 +68,8 @@ mrepo's own packages: `bare
   (`base-docs-hdlc`, `known-issues`). The waiting request timing
   out is the `execute` layer's housekeeping, not built.
 - The types its own mrepo holds (`ctx.types`, `typesOf(repo)`), in its
-  `avro` layer (`/avro/types/<org>/<package>/<name>.avsc`), read once as
+  `avro` layer, one topic (`/avro/types`, the latest record a
+  `held-types`, each type's schema by its URI), read once as
   it starts, and again after a type is requested: for what its code does
   not know, a value whose type its data names (an attachment's content).
   None laid in at deploy: the record, the request, an attachment's
@@ -78,6 +81,12 @@ mrepo's own packages: `bare
   registry through its link (`ctx.requestTypes`,
   `internal/request-type`), its answer read by a fixed reader
   (`schemaRead`).
+- **The variant at a position, an internal handler** (`ctx.variant`,
+  `internal/variant`): written into the mrepo's `avro` layer by the
+  runtime, `avro/variants/<position>.json`, `{ type }`; removed by a
+  null type. The `avro` layer is closed to requests: a deploy's link at
+  its mount point calls it (`exec.runtime.variant`, `base-docs-package`,
+  `mrepo`, "The request realm is external facing").
 - Its unique URI, `<swarm>/<peer>`, a path, read from its identity
   topic's latest record (`/runtime/identity`, written at deploy) as it
   starts; its name where it has none. It is
@@ -96,7 +105,8 @@ mrepo's own packages: `bare
   `runtime/start . <path>` and `runtime/stop . <path>`: a package's
   program beside the mrepo, its own process, ended with the runtime
   (`internal/program`); `runtime/lay . <path>`: a package's runtime
-  config, its hooks, laid into the runtime layer: the second half of a
+  config laid into the runtime layer by the one rule a setup is laid by
+  (`mrepo-base-request`, `laying`), its hooks one record: the second half of a
   deploy, for a platform (`<path>` a package placed in the mrepo's
   folder, by its path there). Without `service` (no `runtime/service-state` topic): no
   gate, and the runtime keeps running until stopped.

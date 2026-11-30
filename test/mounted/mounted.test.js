@@ -34,6 +34,9 @@ function execution (files = {}) {
     children: async n => (n.type === 'blob' ? null : [...new Set(Object.keys(files).filter(f => f.startsWith(n.p + '/')).map(f => f.slice(n.p.length + 1).split('/')[0]))].sort().map(name => [name, { type: kind(`${n.p}/${name}`), p: `${n.p}/${name}` }])),
     bytes: async n => Buffer.from(JSON.stringify(files[n.p])),
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null),
+    // a topic's records, as an execution selects and reads them: a path from the root
+    select: async u => { const d = u.replace(/^\//, '').slice(0, -2); return Object.keys(files).filter(f => f.startsWith(d + '/') && !f.slice(d.length + 1).includes('/')).map(f => ['/' + f]) },
+    read: async p => Buffer.from(JSON.stringify(files[p.replace(/^\//, '')])),
     log: function (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line }) },
     step: async function (event, line, fn, level = 'verbose') { const r = await fn(); const said = typeof line === 'function' ? line(r) : line; if (typeof said !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line: said }); return r },
     run: async (command, opts) => { executed.push(command); return { message: `Ran ${command.join(' ')} at ${(opts?.at ?? []).join('/')}.`, attachments: [] } },
@@ -46,7 +49,7 @@ const HOST = {
   'main/notes.txt': 'a text',
   'main/host/.node.json': {},
   'main/host/.shortcuts.json': [{ mrepo: 'local/host', link: 'k-host' }],
-  'links/k-host.json': { key: 'k-host', uri: 'local/host', at: 'host', folder: '../local/host' },
+  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }, { mount: 'main/host', key: 'k-host', uri: 'local/host', at: 'host', folder: '../local/host' }] } },
   'main/swarms/.node.json': {},
   'main/swarms/swarm-1/.node.json': { state: 'started' },
   'main/swarms/swarm-2/.node.json': { state: 'stopped' }
@@ -115,9 +118,9 @@ test('goto: what it refuses', async (t) => {
 })
 
 test('script: the request waits for its lines, run where the URI points; resumed, what each gave', async (t) => {
-  const { exec } = execution({ ...HOST, '/runtime/hooks/initialise.haicc': 'info/extract' })
+  const { exec } = execution(HOST)
   const jobs = []
-  const waiting = { ...exec, runtime: { dir: '/work/mrepos/boot', uri: 'local/boot' }, resumed: null, wait: job => { jobs.push(job); return null }, find: async p => (p === '/runtime/hooks/initialise.haicc' ? Buffer.from('info/extract\n') : null) }
+  const waiting = { ...exec, runtime: { dir: '/work/mrepos/boot', uri: 'local/boot' }, resumed: null, wait: job => { jobs.push(job); return null } }
   t.is(await act('script', waiting, { uri: ['main', '.'], args: ['service/initialise\nservice/start'] }), null, 'script: the request waits for its lines')
   t.is(jobs.length, 1, 'a job: its lines through the mrepo\'s own inbox')
   t.alike(await act('script', { ...waiting, resumed: { status: 'done', message: 'Ran 1 line at ..\n\n> service/start\nThe service is started: its state is started.', attachments: [] } }, { uri: ['main', '.'], args: ['x'] }), { message: 'Ran 1 line at ..\n\n> service/start\nThe service is started: its state is started.', attachments: [] }, 'resumed: what each line gave')

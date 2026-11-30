@@ -1,6 +1,6 @@
 # lay
 
-Lays the runtime config of a package placed in the mrepo's folder into its runtime layer: its hooks.
+Lays the runtime config of a package placed in the mrepo's folder into its runtime layer: its hooks, its laid records.
 
 The second half of a deploy, for a platform: an mrepo deployed as any
 other (the first half), a platform places a package of its own in the
@@ -33,11 +33,14 @@ processing (`changed`, the runtime layer's paths added).
 
 ## Design
 
-- **What is laid**: every file of the package's `mrepo/runtime/` but the
-  layer's own definition (`.layer.json`) and its pages: the hooks above
-  all. A file there already is replaced, as a later package's replaces
-  an earlier one's at a deploy: a package laid on top brings the hooks
-  its base has not (`start`, `stop`), and replaces nothing.
+- **What is laid, by the one rule** (`mrepo-base-request`, `laying`, the
+  deploy's `lay` the same): the package's runtime config in the runtime
+  layer (`mrepo/runtime/`, but the layer's own definition and its
+  pages); nothing of the `avro` layer, closed to requests. Its hook
+  files one record of the hooks topic (`/runtime/hooks`): the hooks
+  document replaced by the package's, a new record; a laid record (its
+  offset null) stamped with its offset by the runtime's clock and
+  written under it in its topic's folder.
 - **Not an upgrade in place**: it is the second half of a deploy. A
   change is a teardown, then both halves again.
 - The package is read from its bundle where the platform placed it; the
