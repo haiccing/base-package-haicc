@@ -111,7 +111,7 @@ test('hooks: in their place, on a transition, each a command', (t) => {
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
 
-test('a layer\'s structure: a structure type there is, with what it needs', (t) => {
+test('how a layer is stored is its type\'s: a structure in its config refused', (t) => {
   const said = structure => {
     const d = mkdtempSync(join(tmpdir(), 'mrepo-'))
     try {
@@ -119,30 +119,27 @@ test('a layer\'s structure: a structure type there is, with what it needs', (t) 
       return checkStructure(d).map(p => p.detail)
     } finally { rmSync(d, { recursive: true, force: true }) }
   }
-  t.alike(said(undefined), [], 'none said: a plain tree')
-  t.alike(said({ type: 'tree' }), [])
-  t.alike(said({ type: 'offset-files', levels: [5, 6], batch: 50 }), [], 'a topic\'s records as files by their offsets')
-  t.alike(said({ type: 'parquet' }), ['mrepo/data/sets/.layer.json: structure type parquet (one of tree, offset-files)'], 'a type there is none of')
-  t.alike(said({ type: 'offset-files', levels: [6, 5] }), ['mrepo/data/sets/.layer.json: structure levels (how many of an offset\'s 13 digits name each folder, growing: [5, 6])'])
-  t.alike(said({ type: 'offset-files' }), ['mrepo/data/sets/.layer.json: structure levels (how many of an offset\'s 13 digits name each folder, growing: [5, 6])'], 'its levels said')
-  t.alike(said({ type: 'offset-files', levels: [5, 6], batch: 0 }), ['mrepo/data/sets/.layer.json: structure batch (a number of records)'])
+  t.alike(said(undefined), [], 'none said: its type says it')
+  const refused = ['mrepo/data/sets/.layer.json: structure (how a layer is stored is its type\'s: its variant, mrepo/avro/variants/data/sets.json)']
+  t.alike(said({ type: 'tree' }), refused, 'a plain tree said: refused')
+  t.alike(said({ type: 'offset-files', levels: [5, 6], batch: 50 }), refused, 'a stream said: refused')
 })
 
-test('explicit, always: a streaming layer declares its structure; without it the layer is a folder: said', (t) => {
-  const said = (layer, config) => {
+test('a streaming layer has its variant, a stream\'s record; without it XPath reads the layer as a folder: said', (t) => {
+  const said = (layer, variant) => {
     const d = mkdtempSync(join(tmpdir(), 'mrepo-'))
     try {
-      write(d, { ...good, [`mrepo/${layer}/.layer.json`]: { mode: 'non-atomic', description: 'A layer.', ...config } })
+      write(d, { ...good, [`mrepo/${layer}/.layer.json`]: { mode: 'non-atomic', description: 'A layer.' }, ...(variant === undefined ? {} : { [`mrepo/avro/variants/${layer}.json`]: variant }) })
       return checkStructure(d).map(p => p.detail)
     } finally { rmSync(d, { recursive: true, force: true }) }
   }
-  const missing = l => [`mrepo/${l}/.layer.json: no structure declared (a streaming layer says it: "structure": { "type": "offset-files", "levels": [5, 6] }; without it the layer is a folder)`]
-  for (const l of ['haicc/inbox', 'haicc/outbox', 'request/done']) {
-    t.alike(said(l, {}), missing(l), `${l}: no structure declared: said`)
-    t.alike(said(l, { structure: { type: 'tree' } }), missing(l), `${l}: declared a plain tree: not a stream, said`)
-    t.alike(said(l, { structure: { type: 'offset-files', levels: [5, 6] } }), [], `${l}: declared`)
+  const missing = l => [`mrepo/${l}: no variant of a stream's record (a streaming layer has it: mrepo/avro/variants/${l}.json, { "type": "<...>/stream/record" }; without it XPath reads the layer as a folder)`]
+  for (const l of ['haicc/inbox', 'haicc/outbox', 'request/done', 'xpath/log']) {
+    t.alike(said(l), missing(l), `${l}: no variant: said`)
+    t.alike(said(l, { type: 'org/p/x/record' }), missing(l), `${l}: a flat topic's record: not a stream, said`)
+    t.alike(said(l, { type: 'org/p/request/stream/record' }), [], `${l}: declared`)
   }
-  t.alike(said('request/execute', {}), [], 'a layer that does not stream: nothing to declare')
+  t.alike(said('request/execute'), [], 'a layer that does not stream: nothing to declare')
 })
 
 test('the names a package lays into its layers: a URI\'s, or hidden and one of those there are', (t) => {

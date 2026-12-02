@@ -41,7 +41,8 @@ setting.
   (`/runtime/hooks`, below); `runtimeData` reads the service state's
   latest. The packages layer's, `MANIFEST` (`/packages/manifest`, a
   `package-manifest`, `MANIFEST_TYPE`, appended by the boot's `place`):
-  `manifestOf(reader)`, its latest value, what every reader of it reads. Their types are the runtime package's
+  `manifestOf(reader)`, its latest value, what every reader of it reads
+  (by what it is given, `readLatest`, below). Their types are the runtime package's
   (`haiccing/base-package-runtime`, `types/`: `record`, `request`): the
   record and the request are made here by code made for them, with no
   schema at runtime; that they are their types' is checked at build
@@ -131,23 +132,25 @@ setting.
   `haicc/outbox`, then written into the outbox folder; nothing removed.
   A record's topic is not checked as it is taken in: internal is
   trusted (`base-docs-avro`, "Internal is trusted").
-- **Streaming layers** (`lib/layer.js`, `STREAMS`): `haicc/inbox`,
-  `haicc/outbox` and `request/done`, what only grows, keep a record in
-  folders by its offset's digits (`/<layer>/17953/179531/<offset>.json`;
-  the levels their `.layer.json`'s `structure`); pending and execute are
-  flat, the same names. Declared, always: a layer streams because its
-  config says its structure, never by its name; one that declares none
-  is a folder. A box the runtime makes itself is made with that config
-  (`ensure`, `declarationOf`). `layer(ctx, name)` reads and writes a record by
+- **Streaming layers** (`lib/layer.js`, `STREAMED`): the runtime's own
+  streams, `haicc/inbox`, `haicc/outbox`, `request/done` (`STREAMS`) and
+  `xpath/log`, what only grows, keep a record in folders by its offset's
+  digits (`/<layer>/17953/179531/<offset>.json`; the levels [5, 6]);
+  pending and execute are flat, the same names. Internal code: their
+  storage hardcoded, their records type checked at build time; no
+  config, no variant read (the human, 2026-12-01: "this is internal code that should watch the folder, doesn't need xpath - hardcoded. Harcoded and type checked at build remains. Internal code may or may not use xpath"). Their variants (a stream's record,
+  `<...>/stream/record`) are for code that does not know them: an XPath
+  reading. A box the runtime makes itself is made with its config, its
+  mode and what it is for (`ensure`, `declarationOf`), and its variant
+  (`variantOf`). `layer(ctx, name)` reads and writes a record by
   its name alone.
 - **First come, first served** (`arriving`, `POINTER`): the inbox is
   taken in past a pointer, the last record taken
   (`request/pending/default/.pointer.json`), moved in the commit that
-  queues the record; none taken ahead of another. The inbox is read
-  as a topic, its records after the pointer, ascending
-  (`mrepo-base-xpath`'s `query`, its result iterated): only the folders from the
-  pointer's on are touched. An inbox that declares no structure is a
-  folder, no inbox: said.
+  queues the record; none taken ahead of another. The inbox is read as
+  it is kept, its records after the pointer in their natural order
+  (`layer(ctx, name).list({ after })`): only the folders from the
+  pointer's on are walked; no XPath, no variant.
 - **A queue beside an mrepo** (`queueOf`, `keyed(topic, valueType,
   value, key)`): a component's side boxes, records taken and removed,
   under a key of the exchange's own: no stream.
@@ -286,6 +289,19 @@ setting.
   action that names its states in one of them. Nothing of activation:
   every protocol loaded can be requested, no gate for now
   (`base-docs-package`, `mrepo/protocols`, "Gate").
+- **A topic's latest, by what reads it** (`lib/latest.js`; `base-docs-xpath`,
+  "XPath everywhere, logically", "Where it holds"): `latestOf(exec,
+  topic)`, an action's read through `exec.xpath` (`<topic>/*`, the first
+  taken), none where the topic has no record or its layer is absent; a
+  position that is no topic refused, a latest that is no record (never
+  read as none, so `updateOf` never writes over what it could not read),
+  and a reader that is no execution (never read another way); `readLatest(reader, topic)`, a reader called
+  from both: `latestOf` where it is given an execution (it has `xpath`),
+  `mycelium-topic-folder`'s `latest` where it is given the runtime's (a
+  repository): `hookOf` and `manifestOf` read so; `updateOf(exec, topic,
+  valueType, field, changes)`, a document topic changed by an action,
+  `merged` on `latestOf`, the next record for the caller to write by its
+  path.
 - **Hooks** (`hookOf(reader, transition)`, `hookFileOf`, `hooksRecord`,
   `HOOKS`, `TRANSITIONS`, `lib/hooks.js`): the commands of a status
   transition, one record of the runtime layer's hooks topic
@@ -293,7 +309,7 @@ setting.
   transition (`hooks`, the runtime package's type, each a
   `hook/script`, `{ text }`), made as it is laid from the defining
   package's `runtime/hooks/<transition>.haicc` files; `hookOf` reads
-  the latest (a tombstone: none); its lines simple commands run as the
+  the latest (a tombstone: none), by what it is given (`readLatest`); its lines simple commands run as the
   mrepo's own requests. The runtime fires `boot` as
   it starts, then `commission` (once: the runtime starts at a deploy
   only, the deploy waiting for it), and `decommission` when a teardown

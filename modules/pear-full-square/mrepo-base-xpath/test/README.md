@@ -14,3 +14,5 @@ The tests of mrepo-base-xpath, a section per file, each test by its name.
 - query: a streaming layer read as it is stored: a batch by its folder, its positions and its names; no record opened
 - query: a topic read logically: its records, the latest first, by their addresses; how it is stored hidden, its physical queries in the log
 - result: a URI's result as an iterator: the next reference asked for, slices fetched under the hood, a reader takes what it wants
+- history: an XPathRequest's whole history, a topic's reading and a plain tree's; each physical query timed here, the fixing one first
+- a flat topic by its variant: its records in its folder itself, the latest first; a field of each; no variant, a folder; its folder absent, a topic with no record

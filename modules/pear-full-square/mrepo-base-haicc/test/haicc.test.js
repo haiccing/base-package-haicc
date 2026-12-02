@@ -14,6 +14,13 @@ function context (files) {
     children: async n => (n.type === 'blob' ? null : [...new Set(Object.keys(files).filter(f => f.startsWith(n.p + '/')).map(f => f.slice(n.p.length + 1).split('/')[0]))].sort().map(name => [name, { type: kind(`${n.p}/${name}`), p: `${n.p}/${name}` }])),
     bytes: async n => Buffer.from(JSON.stringify(files[n.p])),
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null),
+    // a URI read logically, as exec.xpath answers (its XPathRequest): a
+    // topic's records from the latest back, each its contents on content()
+    xpath: async uri => {
+      const topic = uri.slice(0, -2)
+      const names = Object.keys(files).filter(p => p.startsWith(`${topic}/`) && /^\d{13}\.json$/.test(p.slice(topic.length + 1))).sort().reverse()
+      return { metadata: () => ({ logical: { mode: 'logical' } }), take: async n => names.slice(0, n).map(p => ({ at: p, kind: 'file', content: async () => files[p] })) }
+    },
     // a topic's records, as an execution selects and reads them: a path from the root
     select: async u => { const d = u.replace(/^\//, '').slice(0, -2); return Object.keys(files).filter(f => f.startsWith(d + '/') && !f.slice(d.length + 1).includes('/')).map(f => ['/' + f]) },
     read: async p => Buffer.from(JSON.stringify(files[p.replace(/^\//, '')])),

@@ -29,7 +29,8 @@ protocols.`
 
 - **The active protocols, one topic** (`/protocols`): its value the
   document of the active protocols by name, each its config as the
-  runtime loaded it (a `protocol-config`); the protocol added by the
-  update helper, the new record written.
+  runtime loaded it (a `protocol-config`); the protocol added by
+  `updateOf` (the latest read through `exec.xpath`), the new record
+  written.
 - **Run from hooks**: at boot, to open what an mrepo always offers; on the
   service's `start`, to open what sits behind its door.

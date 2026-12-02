@@ -22,6 +22,7 @@ One implementation a way of storing, dispatched on the node set's
 | type | what it is |
 |---|---|
 | `tree` | a plain tree, read as it is: its physical XPath is the logical one, its answer one batch |
+| `topic-folder` | a flat topic: a record a file named by its offset, in its folder itself (a topic by its variant, any record type but a stream's): batches of 50 from the latest back, by name and position in the one folder; a file whose name is no offset left out |
 | `offset-files` | a topic stored a record a file named by its offset, in folders by its digits (a streaming layer): batches of 50 from the latest back, each physical query inside one folder, by name and position |
 
 To come: an AVRO container, a Hypercore topic.
@@ -35,7 +36,7 @@ To come: an AVRO container, a Hypercore topic.
   it stopped at a shortcut, where the node set has now read to, whether
   that is its end, whether its batch is full
 - `addressOf(set, path)` → a stored path as its logical address: what a
-  reader of the result sees (`mycelium-xpath`'s `XPathResult`)
+  reader of the request sees (`mycelium-xpath`'s `XPathRequest`)
 - `isType(name)` → whether it is a structure type there is; `TYPES`
 
 Pure functions of the node set's data: nothing is read here. The query

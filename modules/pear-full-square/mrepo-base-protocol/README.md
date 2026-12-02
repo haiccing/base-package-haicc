@@ -4,8 +4,9 @@ The mrepo protocol protocol: activating and deactivating the protocols an mrepo 
 
 The active protocols are one topic, the `protocols` layer's
 (`/protocols`): its value an `active-protocols` (`{ protocols: {
-<name>: protocol-config } }`), changed by the update helper
-(`mycelium-topic-folder`'s `update`), a record a change. These two
+<name>: protocol-config } }`), changed by an action
+(`mrepo-base-request`'s `updateOf`: its latest read through
+`exec.xpath`, logically), a record a change, written by its path. These two
 actions add and remove a protocol there, called by the hooks. Nothing
 gates on activation for now (`base-docs-package`, `mrepo/protocols`,
 "Gate"); the record is read by what asks whether one is active

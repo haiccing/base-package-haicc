@@ -64,6 +64,13 @@ export function checkFiles (pkg) {
   if (!pj.license) at('package.json: no license')
   if (pj.type !== 'module') at(`package.json: type ${pj.type} (module)`)
   if (!Array.isArray(pj.modules)) at('package.json: modules, the list of our modules it starts from')
+  // the modules it is the principal of (the one package each is
+  // implemented for, its tests the change's: base-docs-package, "The
+  // rules"), each one it carries
+  if (pj.principal !== undefined) {
+    if (!Array.isArray(pj.principal)) at('package.json: principal, a list of <org>/<module>, the modules it is the principal of')
+    else for (const m of pj.principal) if (typeof m !== 'string' || !/^[a-z0-9-]+\/[a-z0-9-]+$/.test(m) || !existsSync(join(pkg, 'modules', m))) at(`package.json: principal ${m}: not a module it carries (modules/${m})`)
+  }
   // its pin: the commit of the package template it was brought to (the
   // template itself has none)
   if (pj.name !== TEMPLATE && !/^[0-9a-f]{40}$/.test(pj.template?.commit ?? '')) at('package.json: template, the commit of the package template it was brought to')

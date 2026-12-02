@@ -7,26 +7,39 @@ The URI is a query: plain names, `*`, filters. It is read by
 it the mrepo as a tree: what a node's document is, what is hidden, where
 a shortcut is.
 
-## The result
+## The request
 
-`query(exec, uri, { mode, ascending })` is the one way an mrepo is
-queried: it hands back the URI's result, to be iterated
-(`mycelium-xpath`'s `XPathResult` and its `XPathIterator` under it).
-There is no second form that answers everything at once: who wants all
-of it reads the result to its end.
+`query(exec, uri, { mode, ascending, batch })` is the one way an mrepo is
+queried: it hands back the URI's `XPathRequest` (`mycelium-xpath`), made
+from the URI, fulfilled as it is read (`base-docs-xpath`, "Single access
+point"); an action reaches it through `exec.xpath`. There is no second
+form that answers everything at once: who wants all of it reads it to its
+end.
 
-- `iterateNext()`: the next reference (`{ at, kind, node | value,
-  shortcut? }`, `at` its logical address), `null` at the end;
-  `take(n)`; `all()`, what is left.
+- `iterateNext()`: the next reference, `at` its logical address, `null`
+  at the end: a leaf's `{ at, kind: 'value', value }`; a file's `{ at,
+  kind: 'file', content() }`, its contents loaded on `content()`, once (a
+  filter that read it shares that read); a node's and a folder's `{ at,
+  kind, node, shortcut? }`; `take(n)`; `all()`, what is left.
+- `history()`: its whole history, each physical query in it with how
+  long it took (measured here, around the engine's run); `complete()`:
+  its reading ended, its history returned.
+- No such layer: a request with nothing in it.
 - `stopped()`: where it stopped at a shortcut so far. `metadata()`: the
-  result's, the logical query and its physical translation. `layer`.
+  request's, the logical query and its physical translation (a topic's:
+  its structure type, its batch, its levels where it has them, and
+  `variant`, the type that said it is a topic; nothing acts on it, said
+  for who reads the metadata). `layer`.
 - Its slices are fetched as the reading needs them, each in the
   request's log (`batch`); a reader that takes a few and stops costs
-  the slices that took. The query itself is logged when its result is
+  the slices that took. The query itself is logged when its request is
   made (`query`: its URI, how it is read).
 - `ascending`: a topic read from its earliest on, in the order its
   records arrived (an inbox after its pointer); when not said, from its
   latest back.
+- `batch`: how many records a topic's physical query fetches, when not
+  its type's (50): the request's flag (`--flags batch=<n>`,
+  `mrepo-base-request`'s `flags/batch`), handed on by `exec.xpath`.
 
 ## The node set
 
@@ -34,16 +47,23 @@ A query answers a node set (`mycelium-xpath`): logical, the request and
 its storage's structure type; its data loaded a batch at a time, each by
 a physical query from `mycelium-xpath-physical`, executed on the tree as
 it is stored and reported through the execution's step (`batch`: the
-logical query, from where, the physical query, how many came). A layer
-says its structure type in its `.layer.json` (`structure`); none: a
-plain tree (`tree`), its one physical query the logical one. Read to
-its end by who wants all of it; `metadata()` says the result as data.
+logical query, from where, the physical query, how many came). A
+topic's structure type is its variant's (the avro layer's
+`variants/<position>.json`, its type): a stream's record
+(`<...>/stream/record`), `offset-files`, in folders by its offset's
+digits, 5 then 6; any other record (`<...>/record`), `topic-folder`, in
+its folder itself. No config says it. What is no topic: a plain tree
+(`tree`), its one physical query the logical one. Read to
+its end by who wants all of it; `metadata()` says the request as data.
 
 `mode`: `physical` (when none is passed: what a command that
 writes addresses) reads the
 layer as it is stored. `logical` reads a topic as its records: the
 layer itself, or the first of the URI's plain leading names whose
-folder says a structure of records (`offset-files`); its node set fixed
+variant names records (its variant looked up at each position before
+its folder is required: a topic whose folder is not there yet reads as
+a topic with no record, not a plain tree; an absent layer, a request
+with nothing in it); its node set fixed
 by the topic's latest offset now (one physical query, logged as a batch
 is, `fixes: true`), its batches from that structure's generator, the
 latest first; each found at its address, `<topic>/*[@offset=<offset>]`
@@ -52,14 +72,14 @@ way.
 
 ## Signature
 
-`query(exec, uri, { mode, ascending })`: `exec` reads the mrepo (`node`, `children`, `bytes`)
+`query(exec, uri, { mode, ascending, batch })`: `exec` reads the mrepo (`node`, `children`, `bytes`)
 and measures (`step`); `uri` is its segments as a request's form holds
 it, the layer first in what they make together: `["main",
 "swarms/*[state='started']"]`, `["runtime/hooks"]`.
 
 ## Returns
 
-The result (above). Iterated:
+The request (above). Iterated:
 
 - each reference: what the URI selects, in the tree's order,
   `{ at, kind, ... }`. `at` is its position as written at the layer, `.`

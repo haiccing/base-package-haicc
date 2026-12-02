@@ -59,7 +59,10 @@ records, data change records, each a file named by its offset, on disk
     its latest value's map read (none, or a tombstone: empty), each key
     set, a `value: null` deleted, the result the next record, returned
     for the caller to write by its own writer (`base-docs-avro`, "A
-    document topic, updated by an array of changes").
+    document topic, updated by an array of changes"). The change
+    itself, apart from the read: `merged(rec, topic, valueType, field,
+    changes)`, from a latest record the caller read its own way (an
+    action through `exec.xpath`); `update` is `merged` on `latest`.
 
 ## Usage
 

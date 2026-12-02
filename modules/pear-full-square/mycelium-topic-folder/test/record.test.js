@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { record, stamp, tick, pathOf, next, latest, update } from '../index.js'
+import { record, stamp, tick, pathOf, next, latest, update, merged } from '../index.js'
 
 // A reader standing in for a repository or an execution: its files by path.
 const readerOf = files => ({
@@ -47,4 +47,13 @@ test('update: a document topic changed by an array of changes, the latest read, 
   files[pathOf('/p', second.offset)] = { ...second, offset: second.offset + 1000, value: null }
   const after = await update(readerOf({ [pathOf('/p', second.offset + 1000)]: files[pathOf('/p', second.offset)] }), '/p', 'org/pkg/doc', 'items', [{ key: 'd', value: { n: 4 } }])
   t.alike(after.value, { items: { d: { n: 4 } } }, 'after a tombstone: none, from an empty document')
+})
+
+test('merged: the change apart from the read, from a latest record the caller read: none, a record, a tombstone', (t) => {
+  const none = merged(null, '/p', 'org/pkg/doc', 'items', [{ key: 'a', value: { n: 1 } }])
+  t.alike([none.topic, none.headers.valueType, none.value], ['/p', 'org/pkg/doc', { items: { a: { n: 1 } } }], 'none: from an empty document')
+  const on = merged(none, '/p', 'org/pkg/doc', 'items', [{ key: 'a', value: null }, { key: 'b', value: 2 }])
+  t.alike(on.value, { items: { b: 2 } }, 'from a record: a key deleted, another set')
+  t.ok(on.offset > none.offset, 'its offset the process\'s clock: after')
+  t.alike(merged({ ...on, value: null }, '/p', 'org/pkg/doc', 'items', [{ key: 'c', value: 3 }]).value, { items: { c: 3 } }, 'from a tombstone: an empty document')
 })

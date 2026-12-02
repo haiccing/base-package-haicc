@@ -122,3 +122,10 @@ test('full holds modules where modules are carried', async (t) => {
     t.alike(await details(d), ['test/full.json: modules is not in it'])
   })
 })
+
+test('its principal modules: a list of those it carries, each the one package it is implemented for', async (t) => {
+  const pj = principal => ({ 'package.json': { ...base['package.json'], principal } })
+  await within({ ...base, ...pj(['org/m']), ...sets(['x']), ...unit('x') }, async d => t.alike(await details(d), [], 'one it carries'))
+  await within({ ...base, ...pj(['org/other']), ...sets(['x']), ...unit('x') }, async d => t.alike(await details(d), ['package.json: principal org/other: not a module it carries (modules/org/other)'], 'one it does not carry: said'))
+  await within({ ...base, ...pj('org/m'), ...sets(['x']), ...unit('x') }, async d => t.alike(await details(d), ['package.json: principal, a list of <org>/<module>, the modules it is the principal of'], 'not a list: said'))
+})

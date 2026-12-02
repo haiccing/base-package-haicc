@@ -34,3 +34,7 @@ Shared by the tests, not a test itself. The runtime from the command line, with 
 - the real pass: an action attaching a value of a type not held, its type requested through the runtime's requestTypes, the request done with the wrapper; the registry silent, the request failed after the timeout, said, and the next one done
 - a variant at a position, written into the avro layer by the runtime, an internal handler; removed by a null type
 - the registry's answer read by a fixed reader: its content, the schema type's binary, read as { text } by code made for it, no type held
+
+## `xpath-log.test.js`
+
+- the XPath log: an action's XPathRequests written into the folder as its request ends, nothing committed; in the layer after a checkpoint

@@ -54,13 +54,17 @@
 //                          is its topic's latest record. What is committed:
 //                          an action's puts are not read back before its
 //                          commit
+//   merged(rec, topic, valueType, field, changes)
+//                          a document topic changed, from its latest
+//                          record as the caller read it (none, or a
+//                          tombstone: an empty map): its value a named
+//                          record of one field holding a map, each change
+//                          of the array, { key, value }, set, a value null
+//                          deleted; -> the new record (next: its offset
+//                          the process's clock), for the caller to write
 //   update(reader, topic, valueType, field, changes)
-//                          a document topic changed: its value a named
-//                          record of one field holding a map; its latest
-//                          record's value read (none, or a tombstone: an
-//                          empty map), each change of the array, { key,
-//                          value }, set, a value null deleted; -> the new
-//                          record (next), for the caller to write
+//                          merged on the topic's latest record, read here
+//                          (latest)
 import { writeFileSync, renameSync, readFileSync, readdirSync, mkdirSync, rmSync, existsSync, openSync, closeSync } from 'bare-fs'
 import fsx from 'fs-native-extensions'
 import { join } from 'bare-path'
@@ -157,12 +161,15 @@ export async function latest (reader, topic) {
   return JSON.parse((await reader.read(`${topic}/${names.at(-1)}`)).toString())
 }
 
-// log: none (reads only; the caller writes the record and says what it did)
-export async function update (reader, topic, valueType, field, changes) {
-  const doc = { ...((await latest(reader, topic))?.value?.[field] ?? {}) }
+// (rec: the topic's latest record, as its caller read it; no read here)
+export function merged (rec, topic, valueType, field, changes) {
+  const doc = { ...(rec?.value?.[field] ?? {}) }
   for (const { key, value } of changes) {
     if (value === null || value === undefined) delete doc[key]
     else doc[key] = value
   }
   return next(topic, valueType, { [field]: doc })
 }
+
+// log: none (reads only; the caller writes the record and says what it did)
+export const update = async (reader, topic, valueType, field, changes) => merged(await latest(reader, topic), topic, valueType, field, changes)

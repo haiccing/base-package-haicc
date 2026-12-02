@@ -172,7 +172,7 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   const started = new Date().toISOString()
   // No log of its own: what happens to a request is in its document and the
   // commits that moved it.
-  const ctx = { work, dir, name: repo.name, backend: repo.backend, repo: openRepo(repo.backend), writer: writer(repo.backend), seen: {} }
+  const ctx = { work, dir, name: repo.name, backend: repo.backend, repo: openRepo(repo.backend), writer: writer(repo.backend), seen: {}, storage: repo.storage }
   // Its unique URI (<swarm>/<peer>, a path), its identity topic's latest record
   // (/runtime/identity, written at deploy); its name where
   // it has none: how it is addressed (its requests', a reply to its plane

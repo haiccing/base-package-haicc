@@ -1,8 +1,8 @@
 {
   "package": "haiccing/base-package-haicc",
-  "content": "8aa6f2ba13ee323ff0a7b2a080a61098f6cb4a67b5643bfcbef28a5454e65302",
+  "content": "55bf1f82ae442451c46e8bf534084c26500e2564bee60cb454c6354cd563b8f1",
   "bare": "v1.36.0",
-  "date": "2026-11-30T22:37:23.779Z",
+  "date": "2026-12-01T23:46:23.712Z",
   "set": "full",
   "ok": true,
   "units": [
@@ -75,12 +75,12 @@
       "unit": "/test/modules/pear-full-square/mrepo-base-execute",
       "ok": true,
       "tests": {
-        "passed": 9,
-        "total": 9
+        "passed": 14,
+        "total": 14
       },
       "asserts": {
-        "passed": 66,
-        "total": 66
+        "passed": 95,
+        "total": 95
       },
       "failures": []
     },
@@ -127,12 +127,12 @@
       "unit": "/test/modules/pear-full-square/mrepo-base-request",
       "ok": true,
       "tests": {
-        "passed": 39,
-        "total": 39
+        "passed": 42,
+        "total": 42
       },
       "asserts": {
-        "passed": 341,
-        "total": 341
+        "passed": 368,
+        "total": 368
       },
       "failures": []
     },
@@ -140,12 +140,12 @@
       "unit": "/test/modules/pear-full-square/mrepo-base-runtime",
       "ok": true,
       "tests": {
-        "passed": 13,
-        "total": 13
+        "passed": 14,
+        "total": 14
       },
       "asserts": {
-        "passed": 75,
-        "total": 75
+        "passed": 81,
+        "total": 81
       },
       "failures": []
     },
@@ -153,12 +153,12 @@
       "unit": "/test/modules/pear-full-square/mrepo-base-xpath",
       "ok": true,
       "tests": {
-        "passed": 10,
-        "total": 10
+        "passed": 12,
+        "total": 12
       },
       "asserts": {
-        "passed": 101,
-        "total": 101
+        "passed": 123,
+        "total": 123
       },
       "failures": []
     },
@@ -205,12 +205,12 @@
       "unit": "/test/modules/pear-full-square/mycelium-topic-folder",
       "ok": true,
       "tests": {
-        "passed": 9,
-        "total": 9
+        "passed": 10,
+        "total": 10
       },
       "asserts": {
-        "passed": 50,
-        "total": 50
+        "passed": 54,
+        "total": 54
       },
       "failures": []
     },
@@ -257,12 +257,12 @@
       "unit": "/test/modules/pear-full-square/mycelium-xpath",
       "ok": true,
       "tests": {
-        "passed": 22,
-        "total": 22
+        "passed": 25,
+        "total": 25
       },
       "asserts": {
-        "passed": 152,
-        "total": 152
+        "passed": 170,
+        "total": 170
       },
       "failures": []
     },
@@ -270,12 +270,12 @@
       "unit": "/test/modules/pear-full-square/mycelium-xpath-physical",
       "ok": true,
       "tests": {
-        "passed": 12,
-        "total": 12
+        "passed": 15,
+        "total": 15
       },
       "asserts": {
-        "passed": 91,
-        "total": 91
+        "passed": 107,
+        "total": 107
       },
       "failures": []
     },
@@ -322,12 +322,12 @@
       "unit": "/test/modules/pear-full-square/pkgm-base-check",
       "ok": true,
       "tests": {
-        "passed": 28,
-        "total": 28
+        "passed": 29,
+        "total": 29
       },
       "asserts": {
-        "passed": 108,
-        "total": 108
+        "passed": 110,
+        "total": 110
       },
       "failures": []
     }

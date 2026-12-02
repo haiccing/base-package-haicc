@@ -25,6 +25,6 @@ protocols.`
 
 ## Design
 
-Taken out of the active protocols' document by the update helper (its
-value null), the new record written. Run from a hook on the service's
+Taken out of the active protocols' document by `updateOf` (its value
+null; the latest read through `exec.xpath`), the new record written. Run from a hook on the service's
 `stop`, to close what `start` opened.

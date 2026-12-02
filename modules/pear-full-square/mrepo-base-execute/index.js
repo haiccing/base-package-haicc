@@ -17,7 +17,9 @@
 //      stays out of the target's history), then removed (a failure:
 //      removed, nothing squashed)
 //   4. the request returned: done, with what its action says and its
-//      attachments, or failed, with what stopped it; written in its record
+//      attachments, or failed, with what stopped it; written in its record;
+//      before it (waiting, too), the XPathRequests its action made through
+//      exec.xpath kept in the XPath log (keep)
 //      through execute/<number>/request/execute, merged into request/execute
 //      (the request protocol moves it to done, then starts the next
 //      pending)
@@ -90,18 +92,41 @@
 // run here (exec.run) can set it from there on, one sent on takes the flags
 // in force with it, written into its line; the entries of the request it
 // became are that request's own, there.
-import { requestRecord, continuationOf, logger, sorted, AUTHOR, EXECUTE, check, runtimeData, isInternal, principals, asked, understood, measured, returned, isReturned, refusal, carrying, words, lineOf, joined, slashed, STANDING, wrapped, opened, handed, needed } from 'mrepo-base-request'
+import { requestRecord, continuationOf, logger, sorted, AUTHOR, EXECUTE, check, runtimeData, isInternal, principals, asked, understood, measured, returned, isReturned, refusal, carrying, words, lineOf, joined, slashed, STANDING, wrapped, opened, handed, needed, streamOf } from 'mrepo-base-request'
+import { query } from 'mrepo-base-xpath'
+import { record } from 'mycelium-topic-folder'
+import { join } from 'bare-path'
 
 
-// The XPath machinery's own layers, and its log of physical queries there
-// (xpath's names; its log is written again when xpath is brought to the
-// request: a step's line holds no query to keep).
+// The XPath machinery's own layers, and its log there: an XPathRequest
+// completed a record (keep, below).
 export const XPATH = 'xpath'
 export const XPATH_LOG = 'xpath/log'
 import { from, ROOT } from 'mycelium-uri'
 import { pass } from './lib/remote.js'
 import { park } from './lib/wait.js'
 import { changes } from './lib/changes.js'
+
+// The XPath log's records: an XPathRequest completed, its history with the
+// request that made it ({ mrepo, offset, number }) and its command
+// (base-docs-xpath, "Single access point"; haiccing/base-package-runtime's
+// type); the record the composed xpath-request/record (its topic's
+// variant, xpath-request/stream/record: a stream's).
+export const XPATH_REQUEST = 'haiccing/base-package-runtime/xpath-request'
+export const xpathRecordOf = (history, request, command, offset = null) => record(`/${XPATH_LOG}`, XPATH_REQUEST, { request, command, ...history }, offset)
+// The XPathRequests a request made through exec.xpath, completed and kept as
+// it ends: a record each, written as a file into <dir>/xpath/log, no commit
+// (a read stays a read); the runtime's checkpoint commits them. None where
+// there is no folder, or no checkpoint of it (git storage). One that cannot
+// be written: said in the request's log, the request as it was.
+function keep (ctx, held, request, command, warn) {
+  const all = held.splice(0)
+  if (!all.length || !ctx.dir || ctx.storage === 'git') return
+  try {
+    const log = streamOf(join(ctx.dir, XPATH_LOG))
+    for (const x of all) log.create(offset => xpathRecordOf(x.complete(), request, command, offset))
+  } catch (err) { warn('warn', 'xpath.log', `Its XPath requests not kept: ${err.message}.`) }
+}
 
 // What a request lists of one target's changes at most: beyond it, a count.
 export const LISTED = 100
@@ -279,6 +304,16 @@ export async function execute (ctx, { actions = {} } = {}) {
     // Its execution branches, made as it first writes a target: each with
     // the head it started from.
     const made = new Map()
+    // The XPathRequests it makes through exec.xpath (a context its own: a
+    // command run inside logs under its own action); its reads of the xpath
+    // layers are not kept. A topic's slices as the batch flag in force says
+    // (--flags batch=<n>), its type's without it.
+    const held = []
+    const xpathOf = e => async (uri, { ascending = false } = {}) => {
+      const x = await query(e, Array.isArray(uri) ? uri : [uri], { mode: 'logical', ascending, ...(flags.batch ? { batch: Number(flags.batch) } : {}) })
+      if (x.layer !== XPATH) held.push(x)
+      return x
+    }
     const ensure = async t => { if (!made.has(t)) { const b = await timed('branch', `Its execution branch of ${t} made.`, () => open(w, backend, number, t)); made.set(t, (await heads(backend))[b]) } }
     const snapshot = async () => { const h = await heads(backend); return new Map([...made.keys()].map(t => [t, h[branchOf(number, t)]])) }
     const edits = new Map()
@@ -360,6 +395,11 @@ export async function execute (ctx, { actions = {} } = {}) {
     const exec = Object.freeze({
       // the request's id: its name, request/done/<id>.json once done
       id: name,
+      // A URI resolved by XPath, the runtime's (base-docs-xpath, "Single
+      // access point"): its XPathRequest, read logically, made from the URI
+      // as a form holds it (its layer first), fulfilled as it is read:
+      // iterateNext(), take(n), all(), stopped(), metadata(), history().
+      xpath: (uri, options) => xpathOf(exec)(uri, options),
       runtime: runtimeView(ctx),
       // A URI as the execution sees it: /main/x read from its execution
       // branch of main (by the request's number), once it has one.
@@ -407,7 +447,9 @@ export async function execute (ctx, { actions = {} } = {}) {
         // its flags in force from here on; its entries under its own name
         take(inner.flags)
         // (what it attached: values to who ran it, whichever way it attached them)
-        const a = said(await fn(Object.freeze({ ...exec, log: logOf(inner.protocol, inner.action), step: stepOf(logOf(inner.protocol, inner.action)) }), inner), inner.protocol, inner.action)
+        const within = { ...exec, log: logOf(inner.protocol, inner.action), step: stepOf(logOf(inner.protocol, inner.action)) }
+        within.xpath = xpathOf(within)
+        const a = said(await fn(Object.freeze(within), inner), inner.protocol, inner.action)
         return { message: a.message, attachments: opened(ctx.types ?? null, a.attachments) }
       },
       // The command sent on to the mrepo a shortcut leads to (to: xpath's
@@ -488,6 +530,8 @@ export async function execute (ctx, { actions = {} } = {}) {
       continued = null
       await rollbackAll()
     }
+    // Its XPathRequests completed and kept, before its own record is made.
+    keep(ctx, held, { mrepo: ctx.uri ?? ctx.name, offset: name, number }, request.command ?? null, write)
     // Parked (exec.wait) or sent on (exec.forward): nothing of it executed
     // here, its writes dropped; what it waits for said on its principal,
     // on its branch: it stays there, waiting; the branch not being
