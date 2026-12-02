@@ -4,10 +4,10 @@ import { query as select, XPathRequest } from 'mycelium-xpath'
 import { next, took, addressOf } from 'mycelium-xpath-physical'
 import { segmented, joined, stepsOf, isName, unslashed, uriFormOf, ROOT } from 'mycelium-uri'
 import { latest } from 'mycelium-topic-folder'
-import { MAIN, NODE, LINKS, LINK_TYPE, linkOf, mountedAt } from '../shortcut/index.js'
+import { MAIN, LINKS, LINK_TYPE, linkOf, mountedAt } from '../shortcut/index.js'
 
 // uri: as a request's form holds it, its segments, the layer first in what
-// they make together: ['main', "swarms/*[state='started']"], ['runtime/hooks'].
+// they make together: ['main', 'notes/*[@offset>=1796202977583]'], ['runtime/hooks'].
 // mode: how the URI is read: 'physical', as its layer is stored (the
 // reading when none is said); 'logical': a topic as its records, how it is
 // stored hidden.
@@ -92,20 +92,13 @@ export async function query (exec, uri, { mode = 'physical', ascending = false, 
       none.layer = layer
       return none
     }
-    // a folder's listing, asked once a query: its children, and what is
-    // hidden in it (its document)
+    // a folder's listing, asked once a query
     const listings = new WeakMap()
     const listing = async node => {
       if (!listings.has(node)) {
         listings.set(node, (await exec.children(node)) ?? null)
       }
       return listings.get(node)
-    }
-    const hidden = async (node, name, at) => {
-      const entry = (await listing(node))?.find(([n, child]) => n === name && child.type === 'blob')
-      if (!entry) return undefined
-      const bytes = await exec.bytes(entry[1])
-      try { return JSON.parse(bytes.toString()) } catch (err) { throw new Error(`not a document: ${layer}${at === '/' ? '' : at}/${name}`, { cause: err }) }
     }
     // a link at a position: in main, below its root, where its variant
     // names a link exactly (a mandatory chunk end); where it leads, its
@@ -134,12 +127,14 @@ export async function query (exec, uri, { mode = 'physical', ascending = false, 
       return contents.get(node)
     }
     const tree = {
-      // (hidden: a name starting with a dot is no URI's: a node's document,
-      // a layer's own config; by the name's rule, no name singled out)
+      // (hidden: a name starting with a dot is no URI's: what keeps a
+      // folder in git, a layer's own config; by the name's rule, no name
+      // singled out)
       children: async node => (await listing(node))?.filter(([n]) => !n.startsWith('.')) ?? null,
-      // a folder's document is its hidden file; a file's is the file: JSON,
-      // or its text when it is not that
-      document: async (node, ref) => (node.type !== 'blob' ? (await hidden(node, NODE, ref.path)) ?? null : contentOf(node)),
+      // a file's document is the file: JSON, or its text when it is not
+      // that; a folder has none (a node's data is its topic's records:
+      // base-docs-package, mrepo/main)
+      document: async node => (node.type === 'blob' ? contentOf(node) : null),
       stop: linkAt,
       // a document's key is a data name: in a URI it takes its URI form
       // (the URI documentation, base-docs-uri: publicKey is public-key), in a filter too
@@ -180,7 +175,9 @@ export async function query (exec, uri, { mode = 'physical', ascending = false, 
         // its type (a stream's record, stream/record: in folders by its
         // offset's digits; any other: a flat topic, in its folder itself)
         const variant = variants[[layer, ...at].join('/')]
-        if (isRecords(variant)) {
+        // (a URI that ends at the topic's position resolves to its folder,
+        // read as the tree it is: a topic is entered only below it)
+        if (isRecords(variant) && i < steps.length) {
           topic = { ...storageOf(variant), ...(batch ? { batch } : {}), topic: at.join('/'), extension: 'json', variant }
           break
         }
@@ -210,9 +207,9 @@ export async function query (exec, uri, { mode = 'physical', ascending = false, 
       // only: structure is read for main, base-docs-hdlc, known-issues),
       // by its stored path, as the structure index keys it
       const variant = layer === MAIN && f.stored !== '/' ? (await variantsOf(exec))[`${MAIN}/${unslashed(f.stored)}`] : undefined
-      // a folder is a node when it has a variant, or holds its document
-      // (.node.json, until a node's data is records); a layer is one
-      const node = f.stored === '/' || Boolean(variant) || Boolean((await listing(f.node))?.some(([n, child]) => n === NODE && child.type === 'blob'))
+      // a folder is a node when it has a variant (its structure); a layer
+      // is one
+      const node = f.stored === '/' || Boolean(variant)
       const shortcut = await linkAt({ path: f.stored, node: f.node })
       return { at, kind: node ? 'node' : 'folder', node: f.node, ...(variant ? { variant } : {}), ...(shortcut ? { shortcut } : {}) }
     }

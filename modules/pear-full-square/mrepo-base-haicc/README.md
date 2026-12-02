@@ -20,7 +20,7 @@ haicc . boot/deploy host haiccing/base-component-haicc
 haicc host service/stop
 haicc host haicc swarms/swarm-1 boot/deploy peer-1
 haicc host/swarms/swarm-1 boot/deploy peer-1
-haicc "swarms/*[state='started']" crud/read .
+haicc "swarms/*" service/start
 ```
 
 ## Tests

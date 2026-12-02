@@ -16,7 +16,7 @@ brackets being the shell's too:
 
 ```
 haicc swarms/swarm-1 crud/read .
-haicc "swarms/*[state='started']" service/start
+haicc "swarms/*[position()>1]" service/start
 ```
 
 ## Signature

@@ -146,8 +146,8 @@ from its execution branch), `find` (as `read`, for a file that may not be
 there: `null` then; anything else that goes wrong is thrown), `node`,
 `children`, `bytes` (the tree itself, for a query: the one node at a plain
 URI as the execution sees it, a node's children, a file's content),
-`xpath(uri, { ascending })` (a URI resolved by the runtime's XPath,
-`mrepo-base-xpath`'s `query` read logically, a topic's slices as the
+`xpath(uri, { ascending, mode })` (a URI resolved by the runtime's XPath,
+`mrepo-base-xpath`'s `query` read logically (as stored where the action says `mode: 'physical'`: a command's physical flag, passed on), a topic's slices as the
 request's `batch` flag says: its `XPathRequest`, awaited,
 the URI as a form holds it, its layer first; made for each context, a
 command run inside logging under its own action; each kept as its
@@ -157,7 +157,9 @@ runtime's context, read only: its name, its work folder, its directory;
 and its internal handlers: `link(position, mrepo)`, a link's structure
 at a position (the variant naming `link` and its shortcut) written into
 the `avro` layer, closed to requests, `mrepo` null removing it: a
-deploy's link at its mount point). Two
+deploy's link at its mount point; `requestTypes(uris)`, the types given
+requested of the schema registry, read after through `types`: a type
+comes from the registry, requested where a value is written). Two
 contexts:
 local, the action's: `commit()` (the writes so far committed to the
 execution branches; later reads see them), `discard()` (the uncommitted writes

@@ -39,12 +39,13 @@ const FILES = () => ({
   'avro/shortcuts/main/links/far.json': { mrepo: 'swarm-9/far' },
   'avro/variants/links.json': { type: 'haiccing/base-package-runtime/link-index/record' },
   'avro/variants/protocols.json': { type: 'haiccing/base-package-protocol/active-protocols/record' },
-  'main/swarms/.node.json': {},
-  'main/swarms/swarm-1/.node.json': { state: 'started', size: 3 },
-  'main/swarms/swarm-2/.node.json': { state: 'stopped', size: 1 },
-  'main/swarms/swarm-3/.node.json': { state: 'started', size: 9 },
+  'main/swarms/.keep': '',
+  'main/swarms/swarm-1/.keep': '',
+  'main/swarms/swarm-1/info.json': { state: 'started' },
+  'main/swarms/swarm-2/.keep': '',
+  'main/swarms/swarm-3/.keep': '',
   'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'main/host', uri: 'local/host', at: 'host', folder: '../local/host' }, { mount: 'main/links/far', uri: 'swarm-9/far', at: 'links/far', folder: '../swarm-9/far' }] } },
-  'main/links/.node.json': {},
+  'main/links/.keep': '',
   'main/links/far/.keep': ''
 })
 // the active protocols' record, dispatch among them
@@ -66,8 +67,8 @@ test('goto: at the root executed here; at a shortcut sent on', async (t) => {
 test('goto alone: the positions selected, nothing read; a link\'s own position one of them; on through a link with a rest', async (t) => {
   const { exec, seen } = context(FILES())
   t.is(await goto(exec, { uri: ['main', 'swarms/*'] }), 'swarms/swarm-1\nswarms/swarm-2\nswarms/swarm-3', 'the positions, one a line, as a command that followed would take them')
-  t.is(await goto(exec, { uri: ['main', "swarms/*[state='started']"] }), 'swarms/swarm-1\nswarms/swarm-3', 'a filter: the positions it selects')
-  t.is(await goto(exec, { uri: ['main', 'swarms/swarm-1/state'] }), 'swarms/swarm-1/state', 'a value inside a document: a position too, a property pointer')
+  t.is(await goto(exec, { uri: ['main', 'swarms/*[position()>1]'] }), 'swarms/swarm-2\nswarms/swarm-3', 'a filter: the positions it selects')
+  t.is(await goto(exec, { uri: ['main', 'swarms/swarm-1/info.json/state'] }), 'swarms/swarm-1/info.json/state', 'a value inside a file\'s document: a position too, a property pointer')
   t.is(await goto(exec, { uri: ['main', 'host'] }), 'host', 'a link\'s own position: listed, not crossed')
   t.is(await goto(exec, { uri: ['main', '*'] }), 'host\nlinks\nnotes.txt\nswarms', 'a link among others: listed with them')
   t.is(await goto(exec, { uri: ['main', 'swarms/*[size>100]'] }), 'No position selected by swarms/*[size>100].', 'nothing selected: said, not an error')
@@ -84,17 +85,17 @@ test('goto: a position inside main: the command executed there, the current root
   t.alike(seen.at.at(-1), ['main', 'swarms/swarm-2'])
   await t.exception(goto(exec, { uri: ['main', 'nowhere'], args: ['crud/read', '.'] }), /haicc nowhere: no node there/, 'a position named that is not there: an error')
   await t.exception(goto(exec, { uri: ['main', 'swarm-1/peer-2'], args: ['crud/read', '.'] }), /haicc swarm-1\/peer-2: no node there$/, 'a unique URI that is no position here, in an mrepo that does not dispatch: the same')
-  await t.exception(goto(exec, { uri: ['main', 'swarms/swarm-1/state'], args: ['crud/read', '.'] }), /haicc swarms\/swarm-1\/state: not a position \(a node; a value inside a document is none\)/)
+  await t.exception(goto(exec, { uri: ['main', 'swarms/swarm-1/info.json/state'], args: ['crud/read', '.'] }), /haicc swarms\/swarm-1\/info\.json\/state: not a position \(a node; a value inside a document is none\)/)
   await t.exception(goto(exec, { uri: ['main', 'notes.txt'], args: ['crud/read', '.'] }), /haicc notes\.txt: not a position \(a node; a file is none\)/)
   t.alike(exec.entries.filter(e => e.event === 'executed here').map(e => e.line), ['Executed here, at swarms/swarm-1: crud/read .', 'Executed here, at swarms/swarm-2: crud/read .'])
 })
 
 test('goto: a URI that selects: the command executed at each position, a list of what each gave', async (t) => {
   const { exec, seen } = context(FILES())
-  t.alike(await goto(exec, { uri: ['main', "swarms/*[state='started']"], args: ['service/start'] }), { message: 'Run at 2 positions.\n\n== swarms/swarm-1\nRan service/start.\n\n== swarms/swarm-3\nRan service/start.', attachments: [] }, 'a filter: at each node it selects, in order, what each says under its position')
+  t.alike(await goto(exec, { uri: ['main', 'swarms/*[position()!=2]'], args: ['service/start'] }), { message: 'Run at 2 positions.\n\n== swarms/swarm-1\nRan service/start.\n\n== swarms/swarm-3\nRan service/start.', attachments: [] }, 'a filter: at each node it selects, in order, what each says under its position')
   t.alike(seen.at, [['main', 'swarms/swarm-1'], ['main', 'swarms/swarm-3']])
   t.is(await goto(exec, { uri: ['main', 'swarms/*[size>100]'], args: ['service/start'] }), 'No position selected by swarms/*[size>100]: nothing run.', 'nothing selected: said, not an error')
-  t.is((await goto(exec, { uri: ['main', 'swarms/*[size=1]'], args: ['service/start'] })).message, 'Run at 1 position.\n\n== swarms/swarm-2\nRan service/start.', 'one selected: under its position still, the URI selects')
+  t.is((await goto(exec, { uri: ['main', 'swarms/*[2]'], args: ['service/start'] })).message, 'Run at 1 position.\n\n== swarms/swarm-2\nRan service/start.', 'one selected: under its position still, the URI selects')
   t.is((await goto(exec, { uri: ['main', 'swarms/*'], args: ['x/y'] })).message.split('\n')[0], 'Run at 3 positions.')
   t.is(seen.sent.length, 0)
 })

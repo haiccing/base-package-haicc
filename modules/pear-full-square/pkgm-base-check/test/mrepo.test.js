@@ -145,15 +145,16 @@ test('a streaming layer has its variant, a stream\'s record; without it XPath re
 test('the names a package lays into its layers: a URI\'s, or hidden and one of those there are', (t) => {
   const d = mkdtempSync(join(tmpdir(), 'mrepo-'))
   try {
-    write(d, { ...good, 'mrepo/main/swarms/.node.json': {}, 'mrepo/main/teams/.keep': '', 'mrepo/main/notes/a-1.json': {} })
-    t.alike(checkStructure(d), [], 'a layer\'s config, a node\'s document, a folder kept by .keep, data by a URI\'s name: none')
-    write(d, { 'mrepo/main/.settings.json': {}, 'mrepo/main/Notes/a.json': {}, 'mrepo/main/a_b.json': {}, 'mrepo/main/layer.json': {}, 'mrepo/main/swarms/.shortcuts.json': [] })
+    write(d, { ...good, 'mrepo/main/teams/.keep': '', 'mrepo/main/notes/a-1.json': {} })
+    t.alike(checkStructure(d), [], 'a layer\'s config, a folder kept by .keep, data by a URI\'s name: none')
+    write(d, { 'mrepo/main/.settings.json': {}, 'mrepo/main/Notes/a.json': {}, 'mrepo/main/a_b.json': {}, 'mrepo/main/layer.json': {}, 'mrepo/main/swarms/.shortcuts.json': [], 'mrepo/main/teams/.node.json': {} })
     t.alike(checkStructure(d).map(p => p.detail).sort(), [
-      'mrepo/main/.settings.json: a hidden name there is none of (.layer.json, .node.json, .keep, .lock, .pointer.json)',
+      'mrepo/main/.settings.json: a hidden name there is none of (.layer.json, .keep, .lock, .pointer.json)',
       'mrepo/main/Notes: not a URI\'s name (lowercase letters, digits, hyphens, its extensions; hidden: a name starting with a dot)',
       'mrepo/main/a_b.json: not a URI\'s name (lowercase letters, digits, hyphens, its extensions; hidden: a name starting with a dot)',
-      'mrepo/main/swarms/.shortcuts.json: a hidden name there is none of (.layer.json, .node.json, .keep, .lock, .pointer.json)'
-    ], 'a hidden name the rules do not know (a .shortcuts.json, the form of before, among them), an uppercase name, an underscore: each said; layer.json without its dot is data like any other')
+      'mrepo/main/swarms/.shortcuts.json: a hidden name there is none of (.layer.json, .keep, .lock, .pointer.json)',
+      'mrepo/main/teams/.node.json: a hidden name there is none of (.layer.json, .keep, .lock, .pointer.json)'
+    ], 'a hidden name the rules do not know (.shortcuts.json and .node.json, the forms of before, among them), an uppercase name, an underscore: each said; layer.json without its dot is data like any other')
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
 

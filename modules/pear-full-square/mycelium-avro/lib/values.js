@@ -36,3 +36,10 @@ export function readAs (writer, reader, value, { like = true } = {}) {
   const r = resolverOf(writer, reader, { like })
   return r.reader.fromBuffer(writer.toBuffer(value), r.resolver)
 }
+
+// A value as the type has it, by AVRO's resolution (the engine's clone): a
+// field the type does not name dropped, one missing given its default.
+// What a value given from outside is turned into before it is kept as the
+// type (the input crud/create is given, its topic's record type). -> the
+// value resolved; what does not resolve, AVRO's error.
+export const resolved = (type, value) => type.clone(value)

@@ -30,4 +30,4 @@
 export { typeOf, canonicalOf, contractOf, fingerprint, wholeOf, primitiveOf, isPrimitive, PRIMITIVES, is, isLike, resolverOf, LOGICAL } from './lib/types.js'
 export { fingerprintOf, rabin, bytesOf, hexOf, isFingerprint } from './lib/fingerprint.js'
 export { fullnameOf, uriOf, partsOf } from './lib/names.js'
-export { valid, compatible, readAs } from './lib/values.js'
+export { valid, compatible, resolved, readAs } from './lib/values.js'

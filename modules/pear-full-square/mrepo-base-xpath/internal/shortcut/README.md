@@ -62,7 +62,7 @@ Where a link leads, as a command is sent on to it:
   mount point, `null` when there is none. `relinked(rec, changes)`:
   the index changed, `[{ key: <mount>, value: <link> }]`, a value
   `null` removing it; the next record (`mycelium-topic-folder`'s
-  `next`) returned for the caller to write. `NODE`: `.node.json`.
+  `next`) returned for the caller to write.
 - `swarmOf(uri)`: the swarm of a unique URI, its first segment, `local`
   when it has none. `LOCAL`: `local`, the namespace of the mrepos in
   none.

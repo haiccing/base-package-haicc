@@ -236,6 +236,10 @@ const runtimeView = ctx => Object.freeze({
   // runtime's (the avro layer closed to requests): (position, mrepo), mrepo
   // null removing it
   link: ctx.link ?? null,
+  // the types given requested of the schema registry, an internal handler
+  // of the runtime's (base-docs-package, mrepo/avro: a type comes from the
+  // registry, requested where a value is written); read after through types
+  requestTypes: ctx.requestTypes ?? null,
   branches: async () => (await ctx.backend.listBranches()).map(([b]) => b),
   // the protocols the runtime loaded, their configs by name
   protocols: ctx.protocols ?? {},
@@ -308,10 +312,12 @@ export async function execute (ctx, { actions = {} } = {}) {
     // The XPathRequests it makes through exec.xpath (a context its own: a
     // command run inside logs under its own action); its reads of the xpath
     // layers are not kept. A topic's slices as the batch flag in force says
-    // (--flags batch=<n>), its type's without it.
+    // (--flags batch=<n>), its type's without it. Read logically unless the
+    // action says as stored (mode: 'physical': a command's physical flag,
+    // the action's to pass on).
     const held = []
-    const xpathOf = e => async (uri, { ascending = false } = {}) => {
-      const x = await query(e, Array.isArray(uri) ? uri : [uri], { mode: 'logical', ascending, ...(flags.batch ? { batch: Number(flags.batch) } : {}) })
+    const xpathOf = e => async (uri, { ascending = false, mode = 'logical' } = {}) => {
+      const x = await query(e, Array.isArray(uri) ? uri : [uri], { mode, ascending, ...(flags.batch ? { batch: Number(flags.batch) } : {}) })
       if (x.layer !== XPATH) held.push(x)
       return x
     }

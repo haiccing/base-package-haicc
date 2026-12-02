@@ -57,9 +57,9 @@ const HOST = {
   'avro/variants/links.json': { type: 'haiccing/base-package-runtime/link-index/record' },
   'avro/variants/protocols.json': { type: 'haiccing/base-package-protocol/active-protocols/record' },
   'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }, { mount: 'main/host', uri: 'local/host', at: 'host', folder: '../local/host' }] } },
-  'main/swarms/.node.json': {},
-  'main/swarms/swarm-1/.node.json': { state: 'started' },
-  'main/swarms/swarm-2/.node.json': { state: 'stopped' }
+  'main/swarms/.keep': '',
+  'main/swarms/swarm-1/.keep': '',
+  'main/swarms/swarm-2/.keep': ''
 }
 const LINK = { at: 'host', mrepo: 'local/host', folder: '../local/host', dir: '/work/mrepos/local/host' }
 
@@ -97,7 +97,7 @@ test('goto at a position inside main: executed there; a URI that selects: at eac
   const { exec, executed, sent } = execution(HOST)
   t.alike(await act('goto', exec, { uri: ['main', 'swarms/swarm-1'], args: ['crud/read', '.'] }), { message: 'Ran crud/read . at main/swarms/swarm-1.', attachments: [] }, 'one position named: the command stands there, what it says as it is')
   t.alike(await act('goto', exec, { uri: ['main', 'swarms/*'], args: ['crud/read', '.'] }), { message: 'Run at 2 positions.\n\n== swarms/swarm-1\nRan crud/read . at main/swarms/swarm-1.\n\n== swarms/swarm-2\nRan crud/read . at main/swarms/swarm-2.', attachments: [] }, 'a selection: the command at each position, what each gave')
-  t.is((await act('goto', exec, { uri: ['main', "swarms/*[state='stopped']"], args: ['service/start'] })).message.split('\n')[2], '== swarms/swarm-2', 'a filter on the nodes\' documents')
+  t.is((await act('goto', exec, { uri: ['main', 'swarms/*[last()]'], args: ['service/start'] })).message.split('\n')[2], '== swarms/swarm-2', 'a filter on the positions')
   t.is(await act('goto', exec, { uri: ['main', "swarms/*[state='gone']"], args: ['service/start'] }), "No position selected by swarms/*[state='gone']: nothing run.", 'nothing selected: said')
   t.alike([executed.length, sent], [4, []], 'nothing sent on')
 })

@@ -17,5 +17,5 @@ The engine's parts: the fingerprint, the names, the types, the values.
   is and is-like (`is`, `isLike`, `resolverOf`): AVRO's resolution,
   aliases generated for is-like.
 - `values.js`: a value checked against a type, strictly (`valid`) or
-  for compatibility (`compatible`), a value of one
+  for compatibility (`compatible`), made the type's (`resolved`), a value of one
   type read as another (`readAs`).

@@ -54,6 +54,8 @@ const actions = {
     },
     // a value of a type the mrepo does not hold (its type requested first); and a job's
     noted: async () => ({ message: 'Noted.', attachments: [{ name: 'the note', type: 'haiccing/x/note', value: { text: 'hi' } }] }),
+    // a type requested by the action itself, through the runtime's handler on its view, then read there
+    asks: async (exec) => { await exec.runtime.requestTypes(['haiccing/x/note']); return `Held: ${exec.runtime.types.type('haiccing/x/note').name}.` },
     notedLater: async (exec) => {
       if (exec.resumed) return { message: 'Noted later.', attachments: exec.resumed.attachments }
       return exec.wait(async () => ({ message: 'Done.', attachments: [{ name: 'the note', type: 'haiccing/x/note', value: { text: 'later' } }] }))
@@ -83,6 +85,8 @@ const actions = {
       const slices = x.history().queries.filter(q => !q.fixes).length
       return `Latest: ${(await two[0].content()).value.n}, then ${(await two[1].content()).value.n}; ${slices} ${slices === 1 ? 'slice' : 'slices'}.`
     },
+    // the same topic read as stored, the action saying so: its files
+    stored: async (exec) => `Stored: ${(await (await exec.xpath('main/notes/*', { mode: 'physical' })).all()).map(r => r.at).join(', ')}.`,
     // the xpath layers read: not kept
     logread: async (exec) => { await (await exec.xpath('xpath/log/*')).all(); return 'Read the log.' },
     // a job that attaches; resumed with its value
@@ -162,7 +166,7 @@ test('failed: what stopped it said, its causes; nothing of it kept; an action th
   t.alike([r.processing.changed, r.processing.metrics.puts], [[], 1], 'nothing changed; its metrics still its own')
   t.alike((await own(ctx, 'note/quiet .')).returned.message, 'Failed, nothing of it kept.\nnothing said: note/quiet answers with what happened, in words', 'an action says what happened')
   t.alike((await own(ctx, 'note/old .')).returned.message, 'Failed, nothing of it kept.\nnot a log entry: note.old.old (what happened, said: a line)', 'a log entry is a line')
-  t.alike((await own(ctx, 'note/nope .')).returned.message, 'Refused, nothing run.\nno action: note nope (ask, askBreak, askWait, attach, both, break, carry, garbled, get, job, later, latest, logread, many, noted, notedLater, notes, old, passes, put, quiet, reads, relay, spoil, there, twice)', 'an action there is none of: refused')
+  t.alike((await own(ctx, 'note/nope .')).returned.message, 'Refused, nothing run.\nno action: note nope (ask, askBreak, askWait, asks, attach, both, break, carry, garbled, get, job, later, latest, logread, many, noted, notedLater, notes, old, passes, put, quiet, reads, relay, spoil, stored, there, twice)', 'an action there is none of: refused')
 })
 
 test('from the inbox: nothing of activation, no gate for now: run, sent back', async (t) => {
@@ -290,6 +294,9 @@ test('a type its value needs and the mrepo does not hold: requested first (ctx.r
   await own(ctx, 'note/noted .')
   await own(ctx, 'note/passes . note/carry .')
   t.alike(asked, [[], []], 'held: none asked; a wrapper passed on: none')
+  asked.length = 0
+  const own_ = await own(ctx, 'note/asks .')
+  t.alike([asked[0], own_.returned.message], [['haiccing/x/note'], 'Held: haiccing.x.note.'], 'an action asks for a type itself (exec.runtime.requestTypes, the runtime\'s), then reads it (exec.runtime.types)')
   // in a job: requested where the job writes it
   ctx.types = types
   asked.length = 0
@@ -358,6 +365,7 @@ test('exec.xpath: a flat topic by its variant, the latest first; its slices as t
   await a.commit('Its variant', { author: AUTHOR })
   t.is((await own(ctx, 'note/notes .')).returned.message, 'Latest: 3, then 2; 1 slice.', 'the latest first; one slice, its type\'s batch')
   t.is((await own(ctx, 'note/notes . --flags batch=1')).returned.message, 'Latest: 3, then 2; 2 slices.', 'batch=1: a slice a record')
+  t.is((await own(ctx, 'note/stored .')).returned.message, 'Stored: notes/1795400000001.json, notes/1795400000002.json, notes/1795400000003.json.', 'read as stored where the action says (mode physical): the files, by their names')
 })
 
 test('latestOf in a real execution, the real query: the latest; none; a tombstone as it is; no variant refused; its folder absent, none', async (t) => {

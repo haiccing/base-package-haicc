@@ -16,10 +16,6 @@ export const MAIN = 'main'
 export const SHORTCUTS = '/avro/shortcuts'
 export const LINK_TYPE = 'haiccing/base-package-runtime/link'
 
-// A node is a folder holding its document under this name: hidden (no URI
-// has a name starting with a dot), and what keeps the folder in git.
-export const NODE = '.node.json'
-
 // The links: a layer of every mrepo, for its own use, one topic, the index
 // (/links): each record's value a link-index, { links: [...] }, every link
 // of the mrepo, each a link with its mount point (mount: main/host,

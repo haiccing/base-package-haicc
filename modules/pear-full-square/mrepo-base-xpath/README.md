@@ -43,7 +43,7 @@ record, `mrepo-base-request`'s `IDENTITY`). What the boot mrepo creates is
 `local/<name>`: `local/host`; `local` is the namespace of what is in
 none. A swarm's peer, deployed at `swarms/<swarm>/<name>`, is
 `<swarm>/<name>`; a how-to's mrepo, below a `howtos` node, the path
-below it (`haiccing/base-package-crud/howto/query/boot`). A shortcut
+below it (`haiccing/base-package-crud/howto/notes/boot`). A shortcut
 names the mrepo it leads to by that URI.
 
 ## Tests

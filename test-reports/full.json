@@ -1,8 +1,8 @@
 {
   "package": "haiccing/base-package-haicc",
-  "content": "0a307a6631dd40acfe9f737144cb65acab6f1031954bc1d7364126cd7c1ded5a",
+  "content": "ccdeb0497916b039a552526ef4be63ebdf69c6a933e4a4f231b818222bd65f62",
   "bare": "v1.36.0",
-  "date": "2026-12-02T07:36:09.824Z",
+  "date": "2026-12-02T12:10:10.962Z",
   "set": "full",
   "ok": true,
   "units": [
@@ -79,8 +79,8 @@
         "total": 14
       },
       "asserts": {
-        "passed": 95,
-        "total": 95
+        "passed": 97,
+        "total": 97
       },
       "failures": []
     },
@@ -157,8 +157,8 @@
         "total": 12
       },
       "asserts": {
-        "passed": 129,
-        "total": 129
+        "passed": 124,
+        "total": 124
       },
       "failures": []
     },
@@ -166,12 +166,12 @@
       "unit": "/test/modules/pear-full-square/mycelium-avro",
       "ok": true,
       "tests": {
-        "passed": 11,
-        "total": 11
+        "passed": 12,
+        "total": 12
       },
       "asserts": {
-        "passed": 86,
-        "total": 86
+        "passed": 91,
+        "total": 91
       },
       "failures": []
     },
@@ -222,8 +222,8 @@
         "total": 22
       },
       "asserts": {
-        "passed": 217,
-        "total": 217
+        "passed": 215,
+        "total": 215
       },
       "failures": []
     },

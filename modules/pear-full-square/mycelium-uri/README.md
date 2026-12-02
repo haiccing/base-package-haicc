@@ -37,9 +37,9 @@ functions work on valid values and don't check again.
 - `isSegment(s)` → boolean
 - `isHidden(s)` → boolean: a name starting with a dot, no URI's: what a
   container keeps beside its data. `HIDDEN`: the ones there are, in one
-  place: `.layer.json`, `.node.json`, `.keep` (empty: it keeps a
-  position's folder in git), `.lock`, `.pointer.json` (a shortcut and a
-  node's kind are structure, in the `avro` layer)
+  place: `.layer.json`, `.keep` (empty: it keeps a position's folder in
+  git), `.lock`, `.pointer.json` (a shortcut and a node's kind are
+  structure, in the `avro` layer; a node's data its topic's records)
 - `parse(uri)` → segments: `'/a/b'` → `['a', 'b']`, `'/'` → `[]`. Strict:
   it throws on anything not canonical, naming the canonical form
 - `format(segments)` → uri

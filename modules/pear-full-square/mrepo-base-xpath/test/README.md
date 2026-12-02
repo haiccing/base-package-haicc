@@ -5,7 +5,7 @@ The tests of mrepo-base-xpath, a section per file, each test by its name.
 ## `xpath.test.js`
 
 - query: what a URI selects, each a reference with what it is
-- query: filters read the documents
+- query: filters read the files, each its own document (a folder has none: a node's data is its topic's records)
 - query: a link, by its variant: found as one, and where the URI stops, in either reading
 - the links: one topic, the index, every link with its mount point; pure on a record of it: a link by its mount, changed by an array of changes, the next record returned
 - query: measured: its rounds through the context's step; a listing asked once
