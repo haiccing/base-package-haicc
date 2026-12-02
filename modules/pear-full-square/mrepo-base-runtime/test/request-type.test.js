@@ -13,7 +13,7 @@ import { inboxOf, outboxOf, OUTBOX, requestRecord, returned, ensure, internal, p
 import { execute } from 'mrepo-base-execute'
 import { primitiveOf } from 'mycelium-avro'
 import { latest, record, pathOf } from 'mycelium-topic-folder'
-import { typesOf, requestTypes, schemaRead, variant, LINK, SCHEMA, HELD } from '../index.js'
+import { typesOf, requestTypes, schemaRead, link, LINK, SCHEMA, HELD } from '../index.js'
 
 const NOTE = { type: 'record', name: 'haiccing.testFixture.note', fields: [{ name: 'text', type: 'string' }, { name: 'part', type: ['null', 'haiccing.testFixture.part'], default: null }] }
 const PART = { type: 'record', name: 'haiccing.testFixture.part', fields: [{ name: 'n', type: 'long' }] }
@@ -159,14 +159,15 @@ test('the real pass: an action attaching a value of a type not held, its type re
   t.is((await qrun('note/say .')).returned.status, 'done', 'the next request taken in and done')
 })
 
-test('a variant at a position, written into the avro layer by the runtime, an internal handler; removed by a null type', async (t) => {
+test('a link\'s structure at a position, the variant and the shortcut, written into the avro layer by the runtime in one commit, an internal handler; removed by a null mrepo', async (t) => {
   const { ctx } = await mrepo(t)
-  t.alike(await variant(ctx, 'main/host', 'haiccing/base-package-runtime/link'), { type: 'haiccing/base-package-runtime/link' }, 'written')
-  t.alike(JSON.parse((await ctx.repo.read('/avro/variants/main/host.json')).toString()), { type: 'haiccing/base-package-runtime/link' }, 'at its position, as it is addressed')
-  t.is(await variant(ctx, 'main/host', null), null, 'removed')
-  t.is(await ctx.repo.find('/avro/variants/main/host.json'), null, 'gone')
-  t.is(await variant(ctx, 'main/host', null), null, 'none there: nothing done')
-  await t.exception(variant(ctx, '../x', 'a/b/c'), /not a position: \.\.\/x/)
+  t.alike(await link(ctx, 'main/host', 'local/host'), { mrepo: 'local/host' }, 'written')
+  t.alike(JSON.parse((await ctx.repo.read('/avro/variants/main/host.json')).toString()), { type: 'haiccing/base-package-runtime/link' }, 'its variant at its position, as it is addressed, naming link')
+  t.alike(JSON.parse((await ctx.repo.read('/avro/shortcuts/main/host.json')).toString()), { mrepo: 'local/host' }, 'its shortcut beside it: where the data comes from')
+  t.is(await link(ctx, 'main/host', null), null, 'removed')
+  t.alike([await ctx.repo.find('/avro/variants/main/host.json'), await ctx.repo.find('/avro/shortcuts/main/host.json')], [null, null], 'both gone')
+  t.is(await link(ctx, 'main/host', null), null, 'none there: nothing done')
+  await t.exception(link(ctx, '../x', 'local/x'), /not a position: \.\.\/x/)
 })
 
 test('the registry\'s answer read by a fixed reader: its content, the schema type\'s binary, read as { text } by code made for it, no type held', (t) => {

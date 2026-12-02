@@ -77,7 +77,7 @@ export function checkStructure (pkg) {
   }
   // every name it lays in: a URI's name, and then data; or hidden, a name
   // starting with a dot, and then one of those there are (a layer's
-  // config, a node's document, its shortcuts); a README is external
+  // config, a node's document); a README is external
   const names = rel => readdirSync(join(root, rel)).sort().flatMap(n => {
     const p = rel ? `${rel}/${n}` : n
     const bad = n === 'README.md' ? [] : isHidden(n) ? (HIDDEN.includes(n) ? [] : [`mrepo/${p}: a hidden name there is none of (${HIDDEN.join(', ')})`]) : isSegment(n) ? [] : [`mrepo/${p}: not a URI's name (lowercase letters, digits, hyphens, its extensions; hidden: a name starting with a dot)`]

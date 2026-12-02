@@ -21,7 +21,7 @@ async function mrepo (work, folder, pkg, links = []) {
   const layers = {
     runtime: { [`/identity/${1762732800000}.json`]: identityRecord(folder === 'boot' ? 'local/boot' : folder, 1762732800000) },
     packages: { '/manifest/1762732800000.json': { topic: '/packages/manifest', key: null, offset: 1762732800000, headers: { valueType: 'haiccing/base-package-boot/package-manifest' }, value: { packages: [{ name: pkg, sha256: 'x', id: null, entries: [], addons: [] }], sources: [], store: null } } },
-    links: { '/1762732800000.json': { topic: '/links', key: null, offset: 1762732800000, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }, ...links.map((l, i) => ({ mount: `main/${l.at}`, key: `k${i}`, uri: l.uri, at: l.at, how: 'deployed' }))] } } }
+    links: { '/1762732800000.json': { topic: '/links', key: null, offset: 1762732800000, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }, ...links.map(l => ({ mount: `main/${l.at}`, uri: l.uri, at: l.at, how: 'deployed' }))] } } }
   }
   for (const [l, files] of Object.entries(layers)) {
     await w.createLayer(l, `Create ${l}`, at)

@@ -1,12 +1,14 @@
 // The package's protocol as it is mounted: its protocol.js, what a runtime
 // loads, its config value by value, and its action run on a minimal
-// execution, in memory: the shortcuts it reads by URI, what it executes
+// execution, in memory: the links it reads by URI (through exec.xpath, the
+// real query), what it executes
 // here and what it sends on, kept. No mrepo is built. Every action the
 // config names must be run here: the last test fails when one was left out.
 import test from '../../modules/node_modules/brittle/index.js'
 import { mkdtempSync, rmSync } from '../../modules/node_modules/bare-fs/index.js'
 import { join } from '../../modules/node_modules/bare-path/index.js'
 import { tmpdir } from '../../modules/node_modules/bare-os/index.js'
+import { query } from '../../modules/pear-full-square/mrepo-base-xpath/index.js'
 import * as mounted from '../../protocol.js'
 
 const ran = new Set()
@@ -37,6 +39,8 @@ function execution (files = {}) {
     // a topic's records, as an execution selects and reads them: a path from the root
     select: async u => { const d = u.replace(/^\//, '').slice(0, -2); return Object.keys(files).filter(f => f.startsWith(d + '/') && !f.slice(d.length + 1).includes('/')).map(f => ['/' + f]) },
     read: async p => Buffer.from(JSON.stringify(files[p.replace(/^\//, '')])),
+    // a URI read logically, as exec.xpath answers: the real query
+    xpath: (uri, opts) => query(exec, Array.isArray(uri) ? uri : [uri], { mode: 'logical', ...opts }),
     log: function (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line }) },
     step: async function (event, line, fn, level = 'verbose') { const r = await fn(); const said = typeof line === 'function' ? line(r) : line; if (typeof said !== 'string') throw new Error('not a log entry: a line'); (this.entries ??= []).push({ level, event, line: said }); return r },
     run: async (command, opts) => { executed.push(command); return { message: `Ran ${command.join(' ')} at ${(opts?.at ?? []).join('/')}.`, attachments: [] } },
@@ -47,14 +51,17 @@ function execution (files = {}) {
 const HOST = {
   'main/.layer.json': {},
   'main/notes.txt': 'a text',
-  'main/host/.node.json': {},
-  'main/host/.shortcuts.json': [{ mrepo: 'local/host', link: 'k-host' }],
-  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }, { mount: 'main/host', key: 'k-host', uri: 'local/host', at: 'host', folder: '../local/host' }] } },
+  'main/host/.keep': '',
+  'avro/variants/main/host.json': { type: 'haiccing/base-package-runtime/link' },
+  'avro/shortcuts/main/host.json': { mrepo: 'local/host' },
+  'avro/variants/links.json': { type: 'haiccing/base-package-runtime/link-index/record' },
+  'avro/variants/protocols.json': { type: 'haiccing/base-package-protocol/active-protocols/record' },
+  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'avro/registry/link', uri: 'local/avro-registry' }, { mount: 'main/host', uri: 'local/host', at: 'host', folder: '../local/host' }] } },
   'main/swarms/.node.json': {},
   'main/swarms/swarm-1/.node.json': { state: 'started' },
   'main/swarms/swarm-2/.node.json': { state: 'stopped' }
 }
-const LINK = { at: 'host', mrepo: 'local/host', link: 'k-host', folder: '../local/host', dir: '/work/mrepos/local/host' }
+const LINK = { at: 'host', mrepo: 'local/host', folder: '../local/host', dir: '/work/mrepos/local/host' }
 
 test('what it provides: one protocol, haicc, its config and its action', (t) => {
   t.alike(Object.keys(mounted.protocols), ['haicc'], 'the package provides the haicc protocol, and no other')
@@ -73,7 +80,7 @@ test('its config, value by value: goto, the default action, at any position; scr
   t.alike([cfg.actions.script.uris, cfg.actions.script.args], [['**'], ['script']], 'script at any position, its URI where the lines run: its argument the lines')
   const goto = cfg.actions.goto
   t.alike(goto.uris, ['**'], 'at any position: the root, a shortcut, deeper')
-  t.alike(goto.args, ['command'], 'one argument, required and named: the command that follows')
+  t.alike(goto.args, ['command?'], 'one argument, optional and named: the command that follows; none, the positions selected')
   t.ok(goto.description, 'its description')
   t.is(goto.command, true, 'the words after its URI are a command, passed on as written: a flag list among them is that command\'s')
   t.alike(Object.keys(goto).sort(), ['args', 'command', 'description', 'uris'], 'nothing else: no target, no states: not behind the service\'s door, the command that follows is checked where it is executed')
@@ -105,10 +112,16 @@ test('goto at a shortcut: the command sent on to the mrepo linked there, with wh
   t.alike(executed, [], 'nothing of it executed here')
 })
 
+test('goto alone: the positions the URI selects, nothing read; a link\'s own position one of them', async (t) => {
+  const { exec, executed, sent } = execution(HOST)
+  t.is(await act('goto', exec, { uri: ['main', 'swarms/*'] }), 'swarms/swarm-1\nswarms/swarm-2', 'the positions, one a line')
+  t.is(await act('goto', exec, { uri: ['main', 'host'], args: [] }), 'host', 'a link\'s own position: listed, not crossed')
+  t.is(await act('goto', exec, { uri: ['main', "swarms/*[state='gone']"] }), "No position selected by swarms/*[state='gone'].", 'nothing selected: said')
+  t.alike([executed, sent], [[], []], 'nothing executed, nothing sent on')
+})
+
 test('goto: what it refuses', async (t) => {
   const { exec, executed, sent } = execution(HOST)
-  await t.exception(act('goto', exec, { uri: ['main', 'host'] }), /missing argument: command/, 'no command follows')
-  await t.exception(act('goto', exec, { uri: ['main', '.'], args: [] }), /missing argument: command/, 'an empty one neither')
   await t.exception(act('goto', exec, { uri: ['main', 'nowhere'], args: ['boot/deploy', 'peer-1'] }), /haicc nowhere: no node there/, 'a position named that is not there')
   await t.exception(act('goto', exec, { uri: ['main', 'notes.txt'], args: ['service/start'] }), /not a position/, 'a file is no position')
   await t.exception(act('goto', exec, { uri: ['main', '*'], args: ['service/start'] }), /not yet: it reaches a shortcut \(host\) among 2 positions; a command goes on from one shortcut at a time/, 'a shortcut beside other positions: not yet, said so')

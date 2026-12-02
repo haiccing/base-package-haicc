@@ -231,10 +231,11 @@ const runtimeView = ctx => Object.freeze({
   completedBy: ctx.completedBy ?? null,
   // a command placed as the mrepo's own internal request, the request returned back
   own: ctx.own ?? null,
-  // the variant at a position written into the avro layer, an internal
-  // handler of the runtime's (the avro layer closed to requests): (position,
-  // type), type null removing it
-  variant: ctx.variant ?? null,
+  // a link's structure at a position (the variant naming link and its
+  // shortcut) written into the avro layer, an internal handler of the
+  // runtime's (the avro layer closed to requests): (position, mrepo), mrepo
+  // null removing it
+  link: ctx.link ?? null,
   branches: async () => (await ctx.backend.listBranches()).map(([b]) => b),
   // the protocols the runtime loaded, their configs by name
   protocols: ctx.protocols ?? {},

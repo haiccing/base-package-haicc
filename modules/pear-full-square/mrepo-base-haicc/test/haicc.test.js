@@ -2,6 +2,7 @@
 // and what it sends on, kept.
 import test from 'brittle'
 import { goto } from '../index.js'
+import { query } from 'mrepo-base-xpath'
 
 function context (files) {
   const seen = { ran: [], at: [], sent: [] }
@@ -14,13 +15,8 @@ function context (files) {
     children: async n => (n.type === 'blob' ? null : [...new Set(Object.keys(files).filter(f => f.startsWith(n.p + '/')).map(f => f.slice(n.p.length + 1).split('/')[0]))].sort().map(name => [name, { type: kind(`${n.p}/${name}`), p: `${n.p}/${name}` }])),
     bytes: async n => Buffer.from(JSON.stringify(files[n.p])),
     find: async p => (p in files ? Buffer.from(JSON.stringify(files[p])) : null),
-    // a URI read logically, as exec.xpath answers (its XPathRequest): a
-    // topic's records from the latest back, each its contents on content()
-    xpath: async uri => {
-      const topic = uri.slice(0, -2)
-      const names = Object.keys(files).filter(p => p.startsWith(`${topic}/`) && /^\d{13}\.json$/.test(p.slice(topic.length + 1))).sort().reverse()
-      return { metadata: () => ({ logical: { mode: 'logical' } }), take: async n => names.slice(0, n).map(p => ({ at: p, kind: 'file', content: async () => files[p] })) }
-    },
+    // a URI read logically, as exec.xpath answers: the real query
+    xpath: (uri, opts) => query(exec, Array.isArray(uri) ? uri : [uri], { mode: 'logical', ...opts }),
     // a topic's records, as an execution selects and reads them: a path from the root
     select: async u => { const d = u.replace(/^\//, '').slice(0, -2); return Object.keys(files).filter(f => f.startsWith(d + '/') && !f.slice(d.length + 1).includes('/')).map(f => ['/' + f]) },
     read: async p => Buffer.from(JSON.stringify(files[p.replace(/^\//, '')])),
@@ -36,32 +32,48 @@ const said = command => ({ message: `Ran ${command.join(' ')}.`, attachments: []
 const FILES = () => ({
   'main/.layer.json': {},
   'main/notes.txt': 'a text',
-  'main/host/.node.json': {},
-  'main/host/.shortcuts.json': [{ mrepo: 'local/host', link: 'k-host' }],
+  'main/host/.keep': '',
+  'avro/variants/main/host.json': { type: 'haiccing/base-package-runtime/link' },
+  'avro/shortcuts/main/host.json': { mrepo: 'local/host' },
+  'avro/variants/main/links/far.json': { type: 'haiccing/base-package-runtime/link' },
+  'avro/shortcuts/main/links/far.json': { mrepo: 'swarm-9/far' },
+  'avro/variants/links.json': { type: 'haiccing/base-package-runtime/link-index/record' },
+  'avro/variants/protocols.json': { type: 'haiccing/base-package-protocol/active-protocols/record' },
   'main/swarms/.node.json': {},
   'main/swarms/swarm-1/.node.json': { state: 'started', size: 3 },
   'main/swarms/swarm-2/.node.json': { state: 'stopped', size: 1 },
   'main/swarms/swarm-3/.node.json': { state: 'started', size: 9 },
-  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'main/host', key: 'k-host', uri: 'local/host', at: 'host', folder: '../local/host' }, { mount: 'main/links/far', key: 'k-far', uri: 'swarm-9/far', at: 'links/far', folder: '../swarm-9/far' }] } },
+  'links/1795312345678.json': { topic: '/links', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-runtime/link-index' }, value: { links: [{ mount: 'main/host', uri: 'local/host', at: 'host', folder: '../local/host' }, { mount: 'main/links/far', uri: 'swarm-9/far', at: 'links/far', folder: '../swarm-9/far' }] } },
   'main/links/.node.json': {},
-  'main/links/far/.node.json': {},
-  'main/links/far/.shortcuts.json': [{ mrepo: 'swarm-9/far', link: 'k-far' }]
+  'main/links/far/.keep': ''
 })
 // the active protocols' record, dispatch among them
 const ACTIVE = { 'protocols/1795312345678.json': { topic: '/protocols', key: null, offset: 1795312345678, headers: { valueType: 'haiccing/base-package-protocol/active-protocols' }, value: { protocols: { dispatch: { actions: {} } } } } }
-const HOST = { at: 'host', mrepo: 'local/host', link: 'k-host', folder: '../local/host', dir: '/work/mrepos/local/host' }
+const HOST = { at: 'host', mrepo: 'local/host', folder: '../local/host', dir: '/work/mrepos/local/host' }
 
-test('goto: at the root executed here; at a shortcut sent on; no command', async (t) => {
+test('goto: at the root executed here; at a shortcut sent on', async (t) => {
   const { exec, seen } = context(FILES())
   t.alike(await goto(exec, { uri: ['main', '.'], args: ['boot/deploy', 'host', 'haiccing/base-component-haicc'] }), said(['boot/deploy', 'host', 'haiccing/base-component-haicc']), 'main, the root position: the command executed here, what it says returned')
   t.alike(seen.at, [['main']], 'the command that follows stands at the position: its URI is read behind that prefix')
   t.is(await goto(exec, { uri: ['main', 'host'], args: ['haicc', 'swarms/swarm-1', 'boot/deploy', 'peer-1'] }), null, 'a shortcut: sent on')
   t.alike(seen.sent, [{ to: HOST, command: ['haicc', 'swarms/swarm-1', 'boot/deploy', 'peer-1'] }], 'the command that follows, unchanged, to the mrepo linked there')
   t.is(seen.ran.length, 1, 'nothing of it executed here')
-  await t.exception(goto(exec, { uri: ['main', 'host'] }), /missing argument: command/)
   await t.exception(goto(exec, { uri: ['main', '/host'], args: ['service/start'] }), /not a relative URI/)
   await t.exception(goto(exec, { uri: ['runtime'], args: ['service/start'] }), /not a position in main: runtime \(main, main\/<position>\)/)
   await t.exception(goto(exec, { uri: ['mainly/x'], args: ['service/start'] }), /not a position in main/)
+})
+
+test('goto alone: the positions selected, nothing read; a link\'s own position one of them; on through a link with a rest', async (t) => {
+  const { exec, seen } = context(FILES())
+  t.is(await goto(exec, { uri: ['main', 'swarms/*'] }), 'swarms/swarm-1\nswarms/swarm-2\nswarms/swarm-3', 'the positions, one a line, as a command that followed would take them')
+  t.is(await goto(exec, { uri: ['main', "swarms/*[state='started']"] }), 'swarms/swarm-1\nswarms/swarm-3', 'a filter: the positions it selects')
+  t.is(await goto(exec, { uri: ['main', 'swarms/swarm-1/state'] }), 'swarms/swarm-1/state', 'a value inside a document: a position too, a property pointer')
+  t.is(await goto(exec, { uri: ['main', 'host'] }), 'host', 'a link\'s own position: listed, not crossed')
+  t.is(await goto(exec, { uri: ['main', '*'] }), 'host\nlinks\nnotes.txt\nswarms', 'a link among others: listed with them')
+  t.is(await goto(exec, { uri: ['main', 'swarms/*[size>100]'] }), 'No position selected by swarms/*[size>100].', 'nothing selected: said, not an error')
+  t.is(await goto(exec, { uri: ['main', 'host/swarms/*'] }), null, 'on through a link: sent on')
+  t.alike(seen.sent, [{ to: HOST, command: ['haicc', 'swarms/*'] }], 'what is left of the URI, a goto there with no command')
+  t.is(seen.ran.length, 0, 'nothing run here')
 })
 
 test('goto: a position inside main: the command executed there, the current root moved', async (t) => {

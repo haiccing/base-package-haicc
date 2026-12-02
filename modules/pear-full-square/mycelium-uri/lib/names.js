@@ -50,8 +50,10 @@ export function dataNameOf (segment) {
 // Hidden names (base-docs-package, mrepo/main: "a name starting with a dot
 // is no URI's"): what a container keeps beside its data, its own. Hidden
 // by the name's rule, none singled out; the ones there are, in one place:
-// a layer's config, a node's document, a node's shortcuts.
-export const HIDDEN = ['.layer.json', '.node.json', '.shortcuts.json', '.lock', '.pointer.json']
+// a layer's config, a node's document, the empty file that keeps a
+// position's folder in git, a streaming folder's lock, a consumer's
+// pointer (a shortcut and a node's kind are structure, in the avro layer).
+export const HIDDEN = ['.layer.json', '.node.json', '.keep', '.lock', '.pointer.json']
 
 export function isHidden (s) {
   return typeof s === 'string' && s.startsWith('.')

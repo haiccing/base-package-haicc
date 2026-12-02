@@ -15,7 +15,7 @@ export const protocols = {
     description: 'A command executed at the node positions a URI selects, or sent on where it reaches a shortcut.',
     default: 'goto',
     actions: {
-      goto: { uris: ['**'], args: ['command'], command: true, description: 'Go to the node positions the URI selects and execute the command that follows at each; where the URI reaches a shortcut, the command is sent to the mrepo linked there, with what is left of the URI.' },
+      goto: { uris: ['**'], args: ['command?'], command: true, description: 'Go to the positions the URI selects and execute the command that follows at each node position; where the URI reaches a shortcut, the command is sent to the mrepo linked there, with what is left of the URI. With no command, the positions selected.' },
       script: { uris: ['**'], args: ['script'], description: 'A script\'s lines, each a simple command, executed where the URI points, each after the one before; the first that fails ends it. Its argument the lines, one string (a shell multi-line string, or a heredoc).' },
       mrepos: { uris: ['**'], description: 'The install\'s mrepos as its registry (the work folder\'s mrepos/) holds them, read only, selected by an xpath written where the URI is (none: every one), over their unique URIs and their records: each { uri, position (from here, through the links, forward only; null where not forward), package, running }.' }
     }

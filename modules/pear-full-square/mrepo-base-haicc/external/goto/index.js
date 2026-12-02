@@ -1,24 +1,31 @@
-// goto: haicc <URI> <command>, the command that follows executed at each
-// node position the URI selects, or sent on where it reaches a shortcut
-// (README.md beside it).
+// goto: haicc <URI> <command>, the positions the URI selects: the command
+// that follows executed at each node position, or sent on where it reaches
+// a shortcut; with no command, the positions themselves (README.md beside
+// it).
 import { segmented, joined, selects, positionOf, ROOT } from 'mycelium-uri'
-import { query, MAIN } from 'mrepo-base-xpath'
+import { MAIN } from 'mrepo-base-xpath'
 import { activeOf } from 'mrepo-base-protocol'
 
 export async function goto (exec, { uri, args = [] }) {
-  if (!args.length) throw new Error('missing argument: command')
   const whole = joined(segmented(uri))
   const command = args.join(' ')
   if (whole !== MAIN && !whole.startsWith(`${MAIN}/`)) throw new Error(`not a position in main: ${whole} (main, main/<position>)`)
-  const result = await query(exec, uri)
+  // the selection, read through exec.xpath, logically, as every action reads
+  const result = await exec.xpath(uri)
   const found = await result.all()
   const stopped = result.stopped()
+  // no command: the positions selected are the answer, nothing read; a
+  // link's own position one of them; on through a link only with a rest
+  if (!args.length && !stopped.length) {
+    const written = whole.slice(MAIN.length + 1) || ROOT
+    return found.length ? found.map(f => f.at).join('\n') : `No position selected by ${written}.`
+  }
   // where the command goes: the positions selected, and where the query
   // stopped at a shortcut with some of it left
   const none = found.find(f => f.kind === 'value' || f.kind === 'file')
   if (none && !selects(whole)) throw new Error(`haicc ${none.at}: not a position (a node; a ${none.kind === 'file' ? 'file' : 'value inside a document'} is none)`)
   const here = found.filter(f => f.kind === 'node' || f.kind === 'folder')
-  const links = [...here.filter(f => f.shortcut).map(f => ({ ...f, rest: null })), ...stopped]
+  const links = [...(args.length ? here.filter(f => f.shortcut).map(f => ({ ...f, rest: null })) : []), ...stopped]
   if (links.length) {
     // the usage restriction: on from one shortcut at a time (a known issue,
     // resolved with the union)

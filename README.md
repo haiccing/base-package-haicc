@@ -27,7 +27,7 @@ executed.
 
 | action | offered at | arguments |
 |---|---|---|
-| `goto`, the default: `haicc` alone | any position (`**`) | the command that follows, passed on as written |
+| `goto`, the default: `haicc` alone | any position (`**`) | the command that follows, optional, passed on as written; none: the positions selected |
 | `script` | any position (`**`): where its lines run | the lines, one argument |
 | `mrepos` | an xpath where the URI is (`**`), none: every one | none |
 

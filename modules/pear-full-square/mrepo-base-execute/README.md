@@ -154,9 +154,10 @@ command run inside logging under its own action; each kept as its
 request ends, below), `put`,
 `remove` (collected), `runtime` (the
 runtime's context, read only: its name, its work folder, its directory;
-and its internal handlers: `variant(position, type)`, the variant at a
-position written into the `avro` layer, closed to requests, `type` null
-removing it: a deploy's link at its mount point). Two
+and its internal handlers: `link(position, mrepo)`, a link's structure
+at a position (the variant naming `link` and its shortcut) written into
+the `avro` layer, closed to requests, `mrepo` null removing it: a
+deploy's link at its mount point). Two
 contexts:
 local, the action's: `commit()` (the writes so far committed to the
 execution branches; later reads see them), `discard()` (the uncommitted writes

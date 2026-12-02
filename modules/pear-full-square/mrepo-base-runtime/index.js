@@ -69,8 +69,8 @@ export { stop as runtimeStop } from './external/stop/index.js'
 export { programAt, stateOf as programState, launch as launchProgram, end as endProgram } from './internal/program/index.js'
 import { typesOf, HELD, HELD_TYPE } from './internal/types/index.js'
 import { requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA } from './internal/request-type/index.js'
-import { variant, VARIANTS } from './internal/variant/index.js'
-export { typesOf, HELD, HELD_TYPE, requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA, variant, VARIANTS }
+import { link, VARIANTS, SHORTCUTS } from './internal/link/index.js'
+export { typesOf, HELD, HELD_TYPE, requestTypes, schemaRead, TYPE_TIMEOUT, LINK, SCHEMA, link, VARIANTS, SHORTCUTS }
 import { pathToFileURL } from 'bare-url'
 import pkg from './package.json' with { type: 'json' }
 
@@ -188,10 +188,11 @@ export async function run ({ work: w, repo: given = null, every = 200, idle = 20
   // A type it needs and does not hold, requested of the schema registry
   // through its link (internal/request-type): ctx.types read again after.
   ctx.requestTypes = uris => requestTypes(ctx, uris)
-  // The variant at a position (a link's mount point: a deploy's), written
-  // into its avro layer by this internal handler, the avro layer closed to
-  // requests; type null: removed.
-  ctx.variant = (position, type) => variant(ctx, position, type)
+  // A link's structure at its position (its mount point: a deploy's), the
+  // variant naming link and its shortcut, written into its avro layer by
+  // this internal handler, the avro layer closed to requests; mrepo null:
+  // removed.
+  ctx.link = (position, mrepo) => link(ctx, position, mrepo)
   // A request into its own inbox, as its storage takes one: the inbox layer
   // straight on git, the inbox folder otherwise (taken in from there).
   // A line of a hook or a script, as the mrepo's own: queued here, placed by

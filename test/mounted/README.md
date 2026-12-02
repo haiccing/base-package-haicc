@@ -11,7 +11,8 @@ keeps what is executed here and what is sent on.
 - **What it provides**: one protocol, `haicc`, with a function for every
   action configured and no other.
 - **Its config, value by value**: `goto`, the default action, at any
-  position, its one argument the command that follows; `script`;
+  position, its one argument the command that follows, optional;
+  `script`;
   `mrepos`, its xpath where the URI is; no state, no target: it is not
   behind the service's door.
 - **`goto` at the root**: the command that follows executed here, once,
@@ -20,11 +21,16 @@ keeps what is executed here and what is sent on.
   standing at the position; a URI that selects (a `*`, a filter): the
   command at each position, a list of what each gave, empty when nothing
   is selected.
-- **`goto` at a shortcut**: the command sent on to the mrepo linked
-  there, its folder as its link's record says it; nothing executed here. A
+- **`goto` alone**: the positions the URI selects, one a line, nothing
+  read; a link's own position listed, not crossed; nothing selected,
+  said. Read through `exec.xpath` (the real query, logically), as every
+  action reads.
+- **`goto` at a shortcut**: a link, its variant and its shortcut in the
+  `avro` layer: the command sent on to the mrepo linked there, its
+  folder as its link in the index says it; nothing executed here. A
   command that is itself a `haicc` goes on as it is: they chain. A URI
   through the shortcut: what is left of it goes in front of the command.
-- **What it refuses**: no command, a position that is not there or is a
+- **What it refuses**: a position that is not there or is a
   file, a shortcut beside other positions, a URI that is not canonical
   or not in `main`. A refusal executes and sends nothing.
 - **`mrepos`**: the install's registry consulted, read only: an empty

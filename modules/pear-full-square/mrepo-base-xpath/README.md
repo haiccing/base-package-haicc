@@ -5,8 +5,8 @@ XPath in an mrepo: a request's URI resolved to what it selects, and where it sto
 Internal functionality of the runtime, beside request and execute: nobody
 requests it, it has no protocol. The `haicc` protocol's `goto` uses it to
 tell where a command is executed, the `crud` protocol to tell which nodes
-a URI selects, and the boot protocol to place and remove the shortcuts of
-the mrepos it deploys. The query itself is `mycelium-xpath`'s: this
+a URI selects, and the boot protocol to tell what is at a position it
+deploys at. The query itself is `mycelium-xpath`'s: this
 module hands it the mrepo as a tree.
 
 ## Links
@@ -16,21 +16,23 @@ module hands it the mrepo as a tree.
 
 ## Shortcuts
 
-A shortcut is in `main`, beside its node's document, under a hidden
-name: a list of the sources the node's data comes from, each by its
-unique URI and its link's key. What is needed to show the link:
-nothing local to a machine.
+A shortcut is a position in `main` whose data comes from another mrepo,
+registered as structure in the `avro` layer: the variant there naming
+`link`, and beside it the shortcut, by the mrepo's unique URI. Both are
+written in one commit by the runtime's internal handler
+(`exec.runtime.link`, at a deploy); a URI's chunk ends there.
 
 ```
-/main/host/.shortcuts.json     [{ "mrepo": "local/host", "link": "<key>" }]
+/avro/variants/main/host.json     { "type": "haiccing/base-package-runtime/link" }
+/avro/shortcuts/main/host.json    { "mrepo": "local/host" }
 ```
 
 Where it leads on this machine is in the links layer, the mrepo's own,
-one topic, the index: every link of the mrepo with its mount point, the
-one a shortcut names by its key among `main`'s:
+one topic, the index: every link of the mrepo with its mount point, one
+link a mount:
 
 ```
-/links/<offset>.json  { ..., "value": { "links": [{ "mount": "main/host", "key": "<key>", "uri": "local/host", "at": "host", "folder": "../local/host", ... }, { "mount": "avro/registry/link", "uri": "local/avro-registry" }] } }
+/links/<offset>.json  { ..., "value": { "links": [{ "mount": "main/host", "uri": "local/host", "at": "host", "folder": "../local/host", ... }, { "mount": "avro/registry/link", "uri": "local/avro-registry" }] } }
 ```
 
 ## Unique URIs

@@ -1,6 +1,6 @@
 # Test report: haiccing/base-package-haicc
 
-The package passed its `full` set: all 25 units, 417 of 417 tests and 2658 of 2658 asserts.
+The package passed its `full` set: all 25 units, 419 of 419 tests and 2675 of 2675 asserts.
 
 | | |
 |---|---|
@@ -8,28 +8,28 @@ The package passed its `full` set: all 25 units, 417 of 417 tests and 2658 of 26
 | Set | `full` |
 | Result | passed |
 | Units | 25 of 25 passed |
-| Tests | 417 of 417 passed |
-| Asserts | 2658 of 2658 passed |
-| Run | 2026-12-01 23:46 UTC |
+| Tests | 419 of 419 passed |
+| Asserts | 2675 of 2675 passed |
+| Run | 2026-12-02 07:36 UTC |
 | Bare | v1.36.0 |
-| Content | `55bf1f82ae442451c46e8bf534084c26500e2564bee60cb454c6354cd563b8f1` |
+| Content | `0a307a6631dd40acfe9f737144cb65acab6f1031954bc1d7364126cd7c1ded5a` |
 
 ## Units
 
 | Unit | Result | Tests | Asserts |
 |---|---|---|---|
-| `/test/mounted` | passed | 9 of 9 | 44 of 44 |
+| `/test/mounted` | passed | 10 of 10 | 46 of 46 |
 | `/test/info` | passed | 1 of 1 | 2 of 2 |
 | `/test/code` | passed | 1 of 1 | 2 of 2 |
 | `/test/mrepo` | passed | 1 of 1 | 1 of 1 |
 | `/test/package` | passed | 1 of 1 | 1 of 1 |
 | `/test/modules/pear-full-square/mrepo-base-execute` | passed | 14 of 14 | 95 of 95 |
-| `/test/modules/pear-full-square/mrepo-base-haicc` | passed | 7 of 7 | 56 of 56 |
+| `/test/modules/pear-full-square/mrepo-base-haicc` | passed | 8 of 8 | 64 of 64 |
 | `/test/modules/pear-full-square/mrepo-base-info` | passed | 11 of 11 | 92 of 92 |
 | `/test/modules/pear-full-square/mrepo-base-protocol` | passed | 3 of 3 | 12 of 12 |
 | `/test/modules/pear-full-square/mrepo-base-request` | passed | 42 of 42 | 368 of 368 |
-| `/test/modules/pear-full-square/mrepo-base-runtime` | passed | 14 of 14 | 81 of 81 |
-| `/test/modules/pear-full-square/mrepo-base-xpath` | passed | 12 of 12 | 123 of 123 |
+| `/test/modules/pear-full-square/mrepo-base-runtime` | passed | 14 of 14 | 82 of 82 |
+| `/test/modules/pear-full-square/mrepo-base-xpath` | passed | 12 of 12 | 129 of 129 |
 | `/test/modules/pear-full-square/mycelium-avro` | passed | 11 of 11 | 86 of 86 |
 | `/test/modules/pear-full-square/mycelium-container-document` | passed | 1 of 1 | 8 of 8 |
 | `/test/modules/pear-full-square/mycelium-git` | passed | 144 of 144 | 804 of 804 |

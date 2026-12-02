@@ -81,11 +81,13 @@ mrepo's own packages: `bare
   registry through its link (`ctx.requestTypes`,
   `internal/request-type`), its answer read by a fixed reader
   (`schemaRead`).
-- **The variant at a position, an internal handler** (`ctx.variant`,
-  `internal/variant`): written into the mrepo's `avro` layer by the
-  runtime, `avro/variants/<position>.json`, `{ type }`; removed by a
-  null type. The `avro` layer is closed to requests: a deploy's link at
-  its mount point calls it (`exec.runtime.variant`, `base-docs-package`,
+- **A link's structure at its position, an internal handler**
+  (`ctx.link`, `internal/link`): written into the mrepo's `avro` layer
+  by the runtime in one commit, the variant naming `link`
+  (`avro/variants/<position>.json`, `{ type }`) and the shortcut beside
+  it (`avro/shortcuts/<position>.json`, `{ mrepo }`); both removed by a
+  null `mrepo`. The `avro` layer is closed to requests: a deploy's link
+  at its mount point calls it (`exec.runtime.link`, `base-docs-package`,
   `mrepo`, "The request realm is external facing").
 - Its unique URI, `<swarm>/<peer>`, a path, read from its identity
   topic's latest record (`/runtime/identity`, written at deploy) as it

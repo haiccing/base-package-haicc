@@ -8,7 +8,7 @@ import { ask } from 'mrepo-base-runtime'
 import { segmented, joined } from 'mycelium-uri'
 import { MREPOS, IDENTITY, manifestOf } from 'mrepo-base-request'
 import { latest } from 'mycelium-topic-folder'
-import { links as linksOf, MAIN } from 'mrepo-base-xpath'
+import { linksOf, LINKS, MAIN } from 'mrepo-base-xpath'
 
 // The registry: every mrepo's folder under mrepos/, by its unique URI, a
 // path (no mrepo's folder inside another's: a folder with .git ends it).
@@ -31,7 +31,7 @@ async function readOf (dir) {
   // catch: an mrepo without the layer: none
   const list = ((await manifestOf(repo).catch(() => null))?.packages ?? []).map(p => p.name)
   // catch: no links layer: no links
-  const links = (await linksOf(repo).catch(() => [])).filter(l => l.mount?.startsWith(`${MAIN}/`) && l.uri && l.at).map(l => ({ uri: l.uri, at: l.at }))
+  const links = linksOf(await latest(repo, LINKS).catch(() => null)).filter(l => l.mount?.startsWith(`${MAIN}/`) && l.uri && l.at).map(l => ({ uri: l.uri, at: l.at }))
   // (its identity: its topic's latest record)
   return { uri: (await latest(repo, IDENTITY))?.value?.uri ?? null, package: list.at(-1) ?? null, links }
 }
