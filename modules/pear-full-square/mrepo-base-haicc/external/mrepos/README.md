@@ -46,6 +46,17 @@ order, its unique URI first, exact: `<uri> at <position>, from
 Nothing selected: said, `None of the install's <m> mrepos selected by
 <xpath>.`
 
+Read by programs as written (the how-to runner, SPLectral's server):
+each line exact. Its service state added to it (decided 2026-12-03
+with SPLectral's stage 1, not built): `..., running, its service
+started.`, `... no service.` where it has none; the recorded state,
+its topic's latest, not a live one (a runtime that ended: `not
+running, its service started.`); filtered as the other fields
+(`[service='started']`). A typed list attached
+instead was decided and reversed (a reader that is no mrepo holds no
+such type; a fact said once): later, with a typed reader for such a
+program.
+
 ## Errors
 
 - No work folder in the mrepo: the registry is not there.

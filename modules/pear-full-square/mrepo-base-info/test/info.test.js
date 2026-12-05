@@ -15,7 +15,7 @@ import { clear } from '../external/clear/index.js'
 
 // The packages manifest, its topic's record: its packages in deploy order, by name.
 const MANIFEST_AT = '/packages/manifest/1762732800000.json'
-const MF = ({ packages, store = null }) => Buffer.from(JSON.stringify({ topic: '/packages/manifest', key: null, offset: 1762732800000, headers: { valueType: 'haiccing/base-package-boot/package-manifest' }, value: { packages: packages.map(name => ({ name, sha256: 'x', id: null, entries: [], addons: [] })), sources: [], store } }))
+const MF = ({ packages, sources = [] }) => Buffer.from(JSON.stringify({ topic: '/packages/manifest', key: null, offset: 1762732800000, headers: { valueType: 'haiccing/base-package-boot/package-manifest' }, value: { packages: packages.map(name => ({ name, sha256: 'x', id: null, entries: [], addons: [] })), sources, store: null } }))
 const B = s => Buffer.from(s)
 const J = b => JSON.parse(b.toString())
 const page = (title, line, menu = [], rest = '') => `# ${title}\n\n${line}\n${menu.length ? `\n## Links\n\n${menu.map(([l, t]) => `- [${l}](${t})`).join('\n')}\n` : ''}${rest}`
@@ -194,18 +194,23 @@ test('the actions: extract writes the layer, get reads it by keywords', async (t
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('documents: store: every other package in the store documented, below its organisation; extract again adds what is new; clear removes the build', async (t) => {
-  const dir = mkdtempSync(join(os.tmpdir(), 'info-store-'))
-  const store = mkdtempSync(join(os.tmpdir(), 'info-store-packages-'))
+test('documents: sources: every other package the sources offer documented, below its organisation; extract again adds what is new; clear removes the build', async (t) => {
+  const dir = mkdtempSync(join(os.tmpdir(), 'info-sources-'))
+  const store = mkdtempSync(join(os.tmpdir(), 'info-sources-folder-'))
   const bundle = (at, p) => { const b = new Bundle(); for (const [k, v] of Object.entries(p.files)) b.write(k, v); mkdirSync(dirname(join(at, `${p.pkg}.bundle`)), { recursive: true }); writeFileSync(join(at, `${p.pkg}.bundle`), b.toBuffer()) }
+  // a sources folder's organisation: its manifest naming its bundles
+  const offer = (...pkgs) => writeFileSync(join(store, 'else', 'manifest.json'), JSON.stringify({ packages: Object.fromEntries(pkgs.map(p => [p, { file: `${p}.bundle` }])) }))
   try {
     for (const p of mrepo()) bundle(join(dir, 'packages'), p)
     const other = { pkg: 'else/base-package-w', files: { '/README.md': B(page('base-package-w', 'The w protocol.', [['run', 'run/']])), '/run/README.md': B(page('run', 'Runs w.')) } }
     bundle(store, other)
-    mkdirSync(join(store, 'addons'), { recursive: true })
+    offer(other.pkg)
+    // a listed package the sources offer too: its own bundle read, not the sources'
+    bundle(store, { pkg: 'org/base-package-x', files: { '/README.md': B(page('base-package-x', 'From the sources.')) } })
+    writeFileSync(join(store, 'org', 'manifest.json'), JSON.stringify({ packages: { 'org/base-package-x': { file: 'org/base-package-x.bundle' } } }))
     const files = {
-      [MANIFEST_AT]: MF({ store, packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'] }),
-      '/packages/.layer.json': B(JSON.stringify({ packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'], documents: 'store' }))
+      [MANIFEST_AT]: MF({ sources: [`folder:${store}`], packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'] }),
+      '/packages/.layer.json': B(JSON.stringify({ packages: ['org/base-package-x', 'org/package-docs-mrepo', 'org/base-component-y'], documents: 'sources' }))
     }
     const exec = {
       runtime: { dir },
@@ -219,20 +224,20 @@ test('documents: store: every other package in the store documented, below its o
       remove: p => { delete files[p] }
     }
     await extractAction(exec, { uri: ['.'] })
-    t.alike(J(files['/info/packages.json'])['else/base-package-w'], { oneliner: 'The w protocol.', documented: true }, 'a package in the store, not in the list: documented, a context of its own')
+    t.alike(J(files['/info/packages.json'])['else/base-package-w'], { oneliner: 'The w protocol.', documented: true }, 'a package the sources offer, not in the list: documented, a context of its own')
+    t.alike(J(files['/info/packages.json'])['org/base-package-x'], { oneliner: 'The x protocol.' }, 'one the list names and the sources offer too: its own bundle read, not marked documented')
     t.alike((await get(exec, { args: ['else'] })).message.split('\n').filter(l => l.startsWith('- ')), ['- else/base-package-w: The w protocol.'], 'below its organisation')
     t.alike((await get(exec, { args: ['run'] })).message.split('\n').filter(l => l.startsWith('== ')), ['== org/base-package-x/run (org/base-package-x): Runs x.', '== else/base-package-w/run (else/base-package-w): Runs w.'], 'a short keyword in two packages: a choice each, apart')
     const added = { pkg: 'else/base-package-v', files: { '/README.md': B(page('base-package-v', 'The v protocol.')) } }
     bundle(store, added)
-    t.ok(/^The info layer changed/.test((await extractAction(exec, { uri: ['.'] })).split('\n')[1]), 'extract again: what is new in the store added')
+    offer(other.pkg, added.pkg)
+    t.ok(/^The info layer changed/.test((await extractAction(exec, { uri: ['.'] })).split('\n')[1]), 'extract again: what is new in the sources added')
     t.ok(J(files['/info/packages.json'])['else/base-package-v'], 'there')
     t.is((await extractAction(exec, { uri: ['.'] })).split('\n')[1], 'Nothing changed: the info layer as it was.', 'and again: nothing new, nothing changed')
     t.ok(/^Cleared the info layer's build: \d+ files removed\.$/.test(await clear(exec, { uri: ['.'] })), 'clear: the build removed, said')
     t.alike(Object.keys(files).filter(p => p.startsWith('/info/') && p !== '/info/.layer.json'), [], 'nothing of it left, the layer\'s config kept')
     t.is(await clear(exec, { uri: ['.'] }), 'Nothing built in the info layer: nothing removed.', 'clear again: nothing built, a repeat')
     await t.exception(clear(exec, { uri: ['main', 'x'] }), /info clear: the whole mrepo only/)
-    files[MANIFEST_AT] = MF({ packages: [] })
-    await t.exception(extractAction(exec, { uri: ['.'] }), /documents: store: the packages manifest names no store/, 'documents the store, names none: said')
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(store, { recursive: true, force: true }) }
 })
 

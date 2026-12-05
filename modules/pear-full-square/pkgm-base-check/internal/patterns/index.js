@@ -21,7 +21,7 @@ export const PATTERNS = {
   types: 'types/: the core types it declares, an AVRO schema each (<name>.avsc, at any depth: a declared variant below its base\'s folder), named by its URI',
   variants: 'mrepo/avro/variants/: the variants its setup lays into an mrepo\'s avro layer, a type\'s use at a position, by its URI',
   commission: 'mrepo/runtime/hooks/commission.haicc or decommission.haicc: what the mrepo does once deployed (its components deployed, its service brought up) and before its teardown (what it deployed torn down)',
-  documents: '"documents": "store" in its list: every package in the install\'s store documented, beyond the list',
+  documents: '"documents": "sources" in its list: every package the install\'s sources offer documented, beyond the list',
   program: 'a hook that starts a placed package\'s program beside the mrepo (runtime/start)',
   howto: 'howto/<name>/steps.haicc: a how-to runnable, its steps a script beside its page, run where it is installed',
   platform: '"platform": "<org>" in its package.json: an mrepo that deploys its components, its organisation\'s, with the boot protocol and lays their packages on top of them (a dual install)',

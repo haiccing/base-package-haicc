@@ -5,9 +5,10 @@ Writes the mrepo's info layer from its linked packages' bundles, replacing what 
 Each linked package (its packages manifest's latest record,
 `/packages/manifest`, its packages in deploy order) has its bundle read
 for its READMEs, its `package.json`,
-its list and its third-party record; where its list documents the store
-(`"documents": "store"`), every other package in the store too, through
-its packages manifest's mapping, read only. Run by a hook, where the
+its list and its third-party record; where its list documents the
+sources (`"documents": "sources"`), every other package the sources
+offer too (`mrepo-base-request`'s `sourcesOf`, `available`), read
+where the source has it, nothing of it placed. Run by a hook, where the
 help is extracted (`initialise`); run again, it adds what is new and
 changes nothing else (idempotent).
 
@@ -19,7 +20,8 @@ itself.
 ## Returns
 
 What it did, said, a fact a line: `Extracted the info of <n> packages:
-<k> keywords, <p> pages.`; whether the layer changed (`The info layer
+<k> keywords, <p> pages.` (with `, <m> more documented from the
+sources` before the colon where its list documents them); whether the layer changed (`The info layer
 changed: <n> put, <n> removed.`, or `Nothing changed: the info layer as
 it was.`); its problems (`<n> problems in its pages:
 info/problems.json.`, or `No problems in its pages.`). Which files: what
@@ -46,8 +48,7 @@ What it writes, in the `info` layer:
 ## Errors
 
 - A URI that is not the mrepo itself.
-- The packages manifest's latest record does not read; it documents the
-  store and names none.
+- The packages manifest's latest record does not read.
 
 ## Design
 

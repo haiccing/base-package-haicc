@@ -153,7 +153,8 @@ the URI as a form holds it, its layer first; made for each context, a
 command run inside logging under its own action; each kept as its
 request ends, below), `put`,
 `remove` (collected), `runtime` (the
-runtime's context, read only: its name, its work folder, its directory;
+runtime's context, read only: its name, its unique URI (`uri`), its
+work folder, its directory;
 and its internal handlers: `link(position, mrepo)`, a link's structure
 at a position (the variant naming `link` and its shortcut) written into
 the `avro` layer, closed to requests, `mrepo` null removing it: a

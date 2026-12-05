@@ -104,11 +104,14 @@ const actions = {
       if (exec.resumed) return exec.resumed.status === 'failed' ? `The job failed: ${exec.resumed.message}` : `The job ended. ${exec.resumed.message}`
       return exec.wait(async () => { if (how === 'badly') throw new Error('it broke'); return 'Three files copied.' })
     }
-  }
+  },
+  // feedback as haici records it, stood in for: an entry in the log of the
+  // request it runs in
+  haici: { feedback: async (exec, { args: [text, command] }) => { exec.log('info', 'feedback', `${command}: ${text}`); return 'Recorded.' } }
 }
 const config = { uris: ['**'] }
 // (both, there: commands that pass their words on)
-const protocols = { note: { default: 'get', actions: Object.fromEntries(Object.keys(actions.note).map(a => [a, ['both', 'there', 'reads', 'passes'].includes(a) ? { ...config, command: true } : config])) } }
+const protocols = { haici: { default: 'feedback', actions: { feedback: { uris: ['**'] } } }, note: { default: 'get', actions: Object.fromEntries(Object.keys(actions.note).map(a => [a, ['both', 'there', 'reads', 'passes'].includes(a) ? { ...config, command: true } : config])) } }
 // what the mrepo holds, stood in for: nothing asked at the door, AVRO's own types by their URI
 const types = { held: ['haiccing/base-package-runtime/record', 'haiccing/base-package-runtime/request'], valid: () => ({ valid: true }), type: uri => { const t = primitiveOf(uri); if (!t) throw new Error(`type not held: ${uri}`); return t } }
 
@@ -178,15 +181,17 @@ test('from the inbox: nothing of activation, no gate for now: run, sent back', a
   t.alike([back.offset, back.value.command, back.value.returned.status, back.value.returned.message], [p, 'note/put a hello', 'done', 'Wrote a.txt in main.'], 'the same request back, returned')
 })
 
-test('a command run in the execution: its answer its own, the flags in force with it; a continuation', async (t) => {
+test('a command run in the execution: its answer its own, the flags in force with it; a continuation; feedback run inside it, its entry in its log', async (t) => {
   const ctx = await mrepo(t)
   await own(ctx, 'note/put a hello')
   const r = await own(ctx, 'note/both . --flags log=verbose -- note/get a')
   t.alike([r.returned.status, r.returned.message], ['done', 'Ran it. It said: Read a.txt.'])
   t.alike(lines(r), [['verbose', 'note.get.read', 'Read a.txt, 5 bytes. (N ms; 1 read)']], 'its entries under its own name, as much as the flag in force asks')
   t.alike(r.processing.continuation, { at: '.', script: 'haicc . note/get a\n' }, 'what whoever asked goes on with')
+  const fed = await own(ctx, 'note/both . note/get a --flags feedback too slow')
+  t.alike([fed.returned.message, lines(fed).filter(([, event]) => event === 'haici.feedback.feedback')], ['Ran it. It said: Recorded.', [['info', 'haici.feedback.feedback', 'note/get: too slow']]], 'feedback run inside another request: rewritten there, its entry in that request\'s log (what haici/read finds)')
   const bad = await own(ctx, 'note/both . note/get a --flags nope')
-  t.alike(bad.returned.message, 'Failed, nothing of it kept.\nnot run: no flag: nope (batch, layer, log, physical)', 'what its flags keep from being run: said, as at the door')
+  t.alike(bad.returned.message, 'Failed, nothing of it kept.\nnot run: no flag: nope (batch, feedback, help, layer, log, physical)', 'what its flags keep from being run: said, as at the door')
 })
 
 test('sent on: the command in a subrequest carrying its parent, the flags in force in its line; the principal waiting, resume false; its continuation back through the inbox: returned with the answer, the request it became linked', async (t) => {

@@ -109,7 +109,8 @@ mrepo's own packages: `bare
   (`internal/program`); `runtime/lay . <path>`: a package's runtime
   config laid into the runtime layer by the one rule a setup is laid by
   (`mrepo-base-request`, `laying`), its hooks one record: the second half of a
-  deploy, for a platform (`<path>` a package placed in the mrepo's
+  deploy, for a platform (to be removed with SPLectral's stage 1,
+  decided 2026-12-03, not built) (`<path>` a package placed in the mrepo's
   folder, by its path there). Without `service` (no `runtime/service-state` topic): no
   gate, and the runtime keeps running until stopped.
 - An mrepo by its directory (`run({ repo })`, as `ask`, `start`, `open`):

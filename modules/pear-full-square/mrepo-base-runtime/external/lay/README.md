@@ -6,7 +6,8 @@ The second half of a deploy, for a platform: an mrepo deployed as any
 other (the first half), a platform places a package of its own in the
 mrepo's folder, and the mrepo lays that package's runtime config on top
 of its own, itself: its runtime is the one writer of its layers.
-SPLectral's components are made so (`splectral/install`).
+SPLectral's components were made so (`splectral/install`); to be
+removed with SPLectral's stage 1 (decided 2026-12-03, parked).
 
 ## Signature
 

@@ -14,6 +14,6 @@ A README's menus and the old form; the rules; the keywords' form; an mrepo of th
 - extract: a package documented beyond the list, below its organisation; the mrepo's own still the last of its list
 - a how-to's page with its steps: its ## Steps filled from the script beside it, a fact once
 - the actions: extract writes the layer, get reads it by keywords
-- documents: store: every other package in the store documented, below its organisation; extract again adds what is new; clear removes the build
+- documents: sources: every other package the sources offer documented, below its organisation; extract again adds what is new; clear removes the build
 - get: a short keyword several packages have: a choice each, kept apart, each written in its context
 - the template, extracted from its bundle: its keywords, nothing against its own rules

@@ -3,8 +3,8 @@
 // mapping (base-docs-uri, "Data names"), exact both ways, each part its
 // data name: the name the core type, the namespace its variant's context
 // (base-docs-avro, "Core types").
-//   haiccing/base-package-help/annotate-answer
-//   haiccing.basePackageHelp.annotateAnswer
+//   haiccing/base-package-runtime/xpath-request
+//   haiccing.basePackageRuntime.xpathRequest
 import { dataNameOf, uriFormOf, isDataName } from 'mycelium-uri'
 
 // uri -> fullname; throws when a segment is not a data name's URI form.
